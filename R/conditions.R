@@ -1,3 +1,20 @@
+#' Names a grouping of mmrm_tobit() may not have: the other columns of its
+#' results and of those of outlier_tobit()
+#'
+#' Defined here, before the table of condition classes, because the message of
+#' tobit_mean_error_group_name_reserved lists them.
+#' @keywords internal
+#' @noRd
+mmrm_tobit_reserved_names <- c(
+  # fits
+  "status", "covariance", "n_unit", "n_time", "n_value", "n_censored", "n_parameter", "loglik", "convergence",
+  "n_evaluation", "message", "boundary", "assessed",
+  # times
+  "fit", "time", "n_quantified", "modeled", "mean", "sd",
+  # outlier_tobit()
+  "unit", "x", "censored", "reference", "p_value", "p_adjusted", "flagged"
+)
+
 #' Classes of the errors and warnings of the censored statistics
 #'
 #' Every error and warning the package raises has a class from this table,
@@ -132,6 +149,14 @@ tobit_condition_classes <-
       meaning="A grouping value given to mmrm_tobit() is missing."
     ),
     data.frame(
+      class="tobit_mean_error_group_name_reserved", type="error",
+      message=paste(
+        "a grouping may not have the name of a column of the results:",
+        paste0("'", mmrm_tobit_reserved_names, "'", collapse=", ")
+      ),
+      meaning="A grouping given to mmrm_tobit() has the name of another column of its results."
+    ),
+    data.frame(
       class="tobit_mean_error_flag_invalid", type="error",
       message="'log_x', 'include_equal', and 'na.rm' must each be TRUE or FALSE",
       meaning="A logical argument of mmrm_tobit() is not a single TRUE or FALSE."
@@ -147,8 +172,12 @@ tobit_condition_classes <-
       meaning="The fraction of quantified values a time of mmrm_tobit() needs is not a number from 0 to 1."
     ),
     data.frame(
-      class="tobit_mean_error_control_invalid", type="error", message="'control' must be a named list",
-      meaning="The control of stats::optim() given to mmrm_tobit() is not a named list."
+      class="tobit_mean_error_control_invalid", type="error",
+      message=paste(
+        "'control' must be a named list of at most 'maxit' (a whole number of at least 1),",
+        "'reltol' (a number above zero), and 'abstol' (a number)"
+      ),
+      meaning="The control of stats::optim() given to mmrm_tobit() has another entry or an invalid value."
     ),
     data.frame(
       class="tobit_mean_error_log_nonpositive", type="error",

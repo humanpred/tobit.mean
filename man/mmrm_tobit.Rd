@@ -37,7 +37,10 @@ of \code{x}.}
 
 \item{group}{\code{NULL} (one model for all values), a vector the same length as
 \code{x}, or a list or data frame of such vectors.  A model is fitted for each
-combination of their values.}
+combination of their values.  A vector is named \code{"group"}, and an unnamed
+element of a list \code{"group1"}, \code{"group2"}, and so on.  The groupings become
+columns of the results, so none may have the name of another column:
+"status", "covariance", "n_unit", "n_time", "n_value", "n_censored", "n_parameter", "loglik", "convergence", "n_evaluation", "message", "boundary", "assessed", "fit", "time", "n_quantified", "modeled", "mean", "sd", "unit", "x", "censored", "reference", "p_value", "p_adjusted", "flagged".}
 
 \item{log_x}{Model \code{log(x)} rather than \code{x}?  The values and limits are then
 on the natural scale, as for \code{\link[=geomean_tobit]{geomean_tobit()}}: every quantified value,
@@ -56,7 +59,12 @@ or quantified (\code{FALSE})?}
 \code{NA} value is not fitted (status \code{"na_not_removed"}).}
 
 \item{control}{A named list passed to \code{stats::optim()}, over a default of
-\code{list(maxit = 1000)}.}
+\code{list(maxit = 1000)}.  Only these entries are accepted: \code{maxit}, the most
+iterations (a whole number of at least 1), \code{reltol}, the relative
+convergence tolerance (above zero; 1e-8 by default), and \code{abstol}, the
+absolute one.  Under the default tolerance the estimates are accurate to
+about 3e-4 relative; \code{control = list(reltol = 1e-12)} makes them
+accurate to about 1e-6, at the cost of more iterations.}
 }
 \value{
 An object of class \code{"mmrm_tobit"}, a list with:
@@ -66,7 +74,10 @@ An object of class \code{"mmrm_tobit"}, a list with:
 the units, values, and censored values at those times (\code{n_unit},
 \code{n_value}, \code{n_censored}; for a fitted group, those that entered the
 likelihood), the number of parameters, the log-likelihood
-(on the scale of the modeled values), \code{stats::optim()}'s convergence
+(\code{loglik}, of the modeled values: with \code{log_x = TRUE} it is the
+likelihood of \code{log(x)}, equal to that of a fit of \code{log(x)} with
+\code{log_x = FALSE}, and so not comparable, by AIC or otherwise, with a fit
+of \code{x} itself), \code{stats::optim()}'s convergence
 code, number of function evaluations, and message, \code{boundary} (what lies
 on the boundary of the parameter space or how the optimizer failed, or
 \code{NA}), and \code{assessed} (\code{TRUE} for a \code{"converged"} group).
@@ -125,14 +136,18 @@ structure without being asked.
 \item \code{"ar1"}, \code{"ar1h"}: first-order autoregressive correlation over the order
 of the modeled times, \eqn{\rho^{|i-j|}}, with one variance or (\code{h}) a
 variance per time.
-\item \code{"cs"}, \code{"csh"}: compound symmetry, one non-negative correlation between
-every pair of times, with one variance or a variance per time.
+\item \code{"cs"}, \code{"csh"}: compound symmetry, one correlation between every pair
+of times, with one variance or a variance per time.  For \eqn{k} times the
+correlation lies between \eqn{-1/(k-1)} and 1, the range in which the
+matrix is positive definite.
 }
 
 The order of the times is that of \code{sort(unique(time), method = "radix")}:
 numeric order for numbers, the order of the levels for a factor, and the C
-locale's order for character strings.  Only the autoregressive structures
-depend on it.
+locale's order for character strings, which sorts as text (\code{"1"}, \code{"10"},
+\code{"2"}).  Only the autoregressive structures depend on it: for \code{"ar1"} and
+\code{"ar1h"}, give \code{time} as a number or as a factor with its levels in the
+intended order.
 }
 
 \section{Which times are modeled}{

@@ -44,6 +44,13 @@
 #'   other values; with `log_x = TRUE`, its exponential, which is the
 #'   conditional median of `x`, not its mean), `p_value`, `p_adjusted`, and
 #'   `flagged`.  The last four are `NA` for a value that was not assessed.
+#'
+#'   In a unit with a flagged value, the `reference` and `p_value` of its other
+#'   values are those of the retest without the flagged value, not of the first
+#'   test (a neighbor's p-value may fall, for example from 0.65 to 0.12, once a
+#'   low value no longer drags its expectation down).  A unit with a single
+#'   modeled value has no rest: the value is judged against the marginal
+#'   distribution at its time.
 #' @family Censored Mixed Models
 #' @examplesIf requireNamespace("mvtnorm", quietly = TRUE)
 #' set.seed(1)
@@ -72,7 +79,9 @@ outlier_tobit <- function(object, alpha=0.05, adjust=c("holm", "bonferroni", "no
     is.numeric(alpha) && length(alpha) == 1 && !is.na(alpha) && alpha >= 0 && alpha <= 1,
     "tobit_mean_error_alpha_invalid"
   )
-  mmrm_tobit_require_mvtnorm()
+  if (any(object$fits$assessed)) {
+    mmrm_tobit_require_mvtnorm()
+  }
   values <- object$values
   n <- nrow(values)
   reference <- rep(NA_real_, n)

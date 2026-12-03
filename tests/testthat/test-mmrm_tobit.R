@@ -4,6 +4,10 @@
 
 skip_if_not_installed("mvtnorm")
 
+# Tests that fit simulated data are skipped on CRAN to keep its run to
+# seconds; the small fits whose estimates are computed by hand, and every
+# refusal and status, run everywhere.
+
 # Optimizer outputs are held to the optimizer's convergence; values that are
 # not optimizer outputs are held exactly or to floating point.
 tol_fit <- 1e-4
@@ -15,6 +19,7 @@ tight <- list(reltol=1e-12)
 # The probability of lying below the limits ####
 
 test_that("the probability below a limit agrees with an independent computation", {
+  skip_on_cran()
   sigma <- ar1h_sigma(c(0.5, 0.8, 1, 0.6, 0.7), 0.6)
   mean <- c(0.2, -0.1, 0.4, 0, 0.3)
   upper <- c(0.5, 0.2, 1, -0.3, 0.6)
@@ -117,10 +122,14 @@ test_that("each covariance structure builds the matrix it names", {
     mmrm_tobit_sigma(c(log(c(1, 2, 3)), atanh(0.5)), 3, "ar1h"),
     outer(1:3, 1:3)*0.5^abs(outer(1:3, 1:3, "-"))
   )
-  expect_equal(mmrm_tobit_sigma(c(log(2), stats::qlogis(0.3)), 3, "cs"), 4*(0.3 + 0.7*diag(3)))
+  # The compound-symmetric correlation ranges over (-1/(k - 1), 1).
+  expect_equal(mmrm_tobit_cs_correlation(c(-Inf, 0, Inf), 3), c(-0.5, 0.25, 1))
+  expect_equal(mmrm_tobit_cs_correlation(c(-Inf, Inf), 2), c(-1, 1))
+  expect_equal(mmrm_tobit_cs_correlation(mmrm_tobit_cs_eta(c(-0.3, 0.3), 3), 3), c(-0.3, 0.3))
+  expect_equal(mmrm_tobit_sigma(c(log(2), mmrm_tobit_cs_eta(0.3, 3)), 3, "cs"), 4*(0.3 + 0.7*diag(3)))
   expect_equal(
-    mmrm_tobit_sigma(c(log(c(1, 2, 3)), stats::qlogis(0.3)), 3, "csh"),
-    outer(1:3, 1:3)*(0.3 + 0.7*diag(3))
+    mmrm_tobit_sigma(c(log(c(1, 2, 3)), mmrm_tobit_cs_eta(-0.3, 3)), 3, "csh"),
+    outer(1:3, 1:3)*(-0.3 + 1.3*diag(3))
   )
   l <- matrix(c(2, 0.5, -0.3, 0, 1.5, 0.2, 0, 0, 1), 3)
   theta <- l[lower.tri(l, diag=TRUE)]
@@ -173,6 +182,20 @@ test_that("without censoring, a single variance is the mean of the two and the c
   }
 })
 
+test_that("compound symmetry estimates a negative correlation", {
+  # The same six units, the second time reversed so the times are negatively
+  # correlated: under "cs" the moment estimates hold, as for a positive one.
+  y <- cbind(two_times_y[, 1], rev(two_times_y[, 2]))
+  s <- crossprod(sweep(y, 2, colMeans(y)))/6
+  expect_lt(s[1, 2], 0)
+  v <- (s[1, 1] + s[2, 2])/2
+  fit <- mmrm_tobit(as.vector(y), unit=two_times$unit, time=two_times$time, covariance="cs", control=tight)
+  expect_equal(fit$fits$status, "converged")
+  expect_equal(unname(fit$sigma[[1]]), matrix(c(v, s[1, 2], s[1, 2], v), 2), tolerance=tol_fit)
+  fit <- mmrm_tobit(as.vector(y), unit=two_times$unit, time=two_times$time, covariance="csh", control=tight)
+  expect_equal(unname(fit$sigma[[1]]), unname(s), tolerance=tol_fit)
+})
+
 test_that("with one censored value, the log-likelihood is the one computed directly", {
   d <- two_times
   # Unit U3 at time 1 (x = 0.4) is censored at 0.5.
@@ -209,6 +232,7 @@ test_that("with log_x, the logarithms of the values and limits are modeled", {
 })
 
 test_that("a richer structure never fits worse than one nested in it", {
+  skip_on_cran()
   d <- sim_data(n=30)
   d <- d[d$time %in% c(1, 2, 4, 8), ]
   fits <- lapply(X=mmrm_tobit_structures, FUN=function(cv) fit_sim(d, covariance=cv)$fits)
@@ -254,6 +278,7 @@ test_that("the model recovers the parameters that generated censored data", {
 # Which times are modeled ####
 
 test_that("a time with too few quantified values is not modeled", {
+  skip_on_cran()
   d <- sim_data(n=20, lower=1)
   d <- d[d$time %in% c(0.5, 1, 2, 12), ]
   fit <- fit_sim(d, covariance="cs")
@@ -278,6 +303,7 @@ test_that("a time with too few quantified values is not modeled", {
 # Reproducibility ####
 
 test_that("a fit does not depend on the order of the values", {
+  skip_on_cran()
   d <- sim_data(n=20, seed=11)
   d$x[d$unit == "U005" & d$time == 4] <- 20
   shuffled <- d[with_seed_tobit(5, sample(nrow(d))), ]
@@ -298,6 +324,7 @@ test_that("a fit does not depend on the order of the values", {
 })
 
 test_that("groups are fitted separately, in an order that does not depend on the locale", {
+  skip_on_cran()
   a <- sim_data(n=15, seed=1)
   b <- sim_data(n=15, seed=2)
   d <- rbind(b, a)
@@ -314,7 +341,7 @@ test_that("groups are fitted separately, in an order that does not depend on the
   expect_equal(unique(fit$times$arm), c("B", "a"))
   # A vector names its column "group", and unnamed list elements are numbered.
   expect_named(fit_sim(d, covariance="cs", group=d$arm)$fits[1], "group")
-  expect_equal(fit_sim(d, covariance="cs", group=list(d$arm, x=d$period))$group_names, c("group1", "x"))
+  expect_equal(fit_sim(d, covariance="cs", group=list(d$arm, per=d$period))$group_names, c("group1", "per"))
 })
 
 # Outcomes that are not a converged fit ####
@@ -337,6 +364,7 @@ expect_not_assessed_on_boundary <- function(fit, pattern) {
 }
 
 test_that("a fit with a time of no variance is not assessed, and says why", {
+  skip_on_cran()
   d <- degenerate_base()
   d$x[d$time == 2] <- 8
   expect_warning(fit <- fit_sim(d, covariance="ar1h"), class="tobit_mean_warning_boundary")
@@ -345,6 +373,7 @@ test_that("a fit with a time of no variance is not assessed, and says why", {
 })
 
 test_that("a fit with times correlated at one is not assessed, and says why", {
+  skip_on_cran()
   d <- degenerate_base()
   first <- log(d$x[d$time == 1])
   for (k in 2:4) {
@@ -356,6 +385,7 @@ test_that("a fit with times correlated at one is not assessed, and says why", {
 })
 
 test_that("all values equal is on the boundary", {
+  skip_on_cran()
   d <- degenerate_base()
   d$x <- 3
   expect_warning(fit <- fit_sim(d, covariance="cs"), class="tobit_mean_warning_boundary")
@@ -476,6 +506,7 @@ test_that("mmrm_tobit() reaches each status it gives, and each is the one its ca
 })
 
 test_that("missing values are dropped with na.rm, and their unit is still fitted", {
+  skip_on_cran()
   d <- sim_data(n=10)
   d$x[3] <- NA
   fit <- fit_sim(d, covariance="cs")
@@ -544,9 +575,55 @@ test_that("each invalid input is refused with its class", {
   for (bad in list(-0.1, 1.1, NA, "0.5", c(0.1, 0.2))) {
     expect_error(fit_sim(d, min_fraction=bad), class="tobit_mean_error_min_fraction_invalid")
   }
-  for (bad in list(1, list(1), list(maxit=10, 2))) {
+  # Only maxit (at least 1: a fit that never iterates must not be
+  # "converged"), reltol, and abstol pass to stats::optim().
+  bad_controls <- list(
+    1, list(1), list(maxit=10, 2), list(maxit=0), list(maxit=1.5), list(maxit=NA), list(maxit=c(1, 2)),
+    list(maxit=Inf), list(maxit="10"), list(reltol=0), list(reltol=-1), list(reltol=NA), list(abstol=NA),
+    list(maxit=10, maxit=20), list(parscale=1), list(fnscale=-1), list(trace=1), list(REPORT=1)
+  )
+  for (bad in bad_controls) {
     expect_error(fit_sim(d, control=bad), class="tobit_mean_error_control_invalid")
   }
+  expect_true(mmrm_tobit_control_valid(list()))
+  expect_true(mmrm_tobit_control_valid(list(maxit=1, reltol=1e-12, abstol=-Inf)))
+})
+
+test_that("a grouping may not have the name of a column of the results", {
+  d <- two_times
+  for (name in mmrm_tobit_reserved_names) {
+    group <- stats::setNames(list(rep("a", nrow(d))), name)
+    expect_error(
+      mmrm_tobit(d$x, d$unit, d$time, group=group, covariance="cs"),
+      class="tobit_mean_error_group_name_reserved", info=name
+    )
+  }
+  # Every column of the results other than the groupings is in the list, so
+  # a column added later is refused as a name too.
+  fit <- mmrm_tobit(d$x, d$unit, d$time, group=list(arm=rep("a", nrow(d))), covariance="cs")
+  out <- outlier_tobit(fit)
+  for (columns in list(names(fit$fits), names(fit$times), names(out))) {
+    expect_true(all(setdiff(columns, "arm") %in% mmrm_tobit_reserved_names))
+  }
+})
+
+test_that("a time exactly at the min_fraction threshold is modeled, despite floating point", {
+  expect_true(0.55*100 > 55)
+  expect_equal(
+    mmrm_tobit_enough(c(55, 99, 110, 54, 98, 109), c(100, 180, 200, 100, 180, 200), 3, 0.55),
+    c(TRUE, TRUE, TRUE, FALSE, FALSE, FALSE)
+  )
+  expect_equal(mmrm_tobit_enough(c(2, 3), c(3, 3), 3, 0), c(FALSE, TRUE))
+  # Through the decision of which times are modeled
+  values <- list2DF(
+    list(
+      fit=rep(1L, 100), unit=1:100, time=rep(1, 100), x=rep(1, 100), censored=seq_len(100) > 55,
+      y=rep(1, 100), modeled=rep(FALSE, 100)
+    ),
+    nrow=100
+  )
+  expect_true(mmrm_tobit_prepare(1, values, na.rm=TRUE, min_quantified=3, min_fraction=0.55)$times$modeled)
+  expect_false(mmrm_tobit_prepare(1, values, na.rm=TRUE, min_quantified=3, min_fraction=0.56)$times$modeled)
 })
 
 test_that("include_equal says whether a value at its limit is censored", {

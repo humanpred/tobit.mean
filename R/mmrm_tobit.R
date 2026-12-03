@@ -51,13 +51,17 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #' * `"ar1"`, `"ar1h"`: first-order autoregressive correlation over the order
 #'   of the modeled times, \eqn{\rho^{|i-j|}}, with one variance or (`h`) a
 #'   variance per time.
-#' * `"cs"`, `"csh"`: compound symmetry, one non-negative correlation between
-#'   every pair of times, with one variance or a variance per time.
+#' * `"cs"`, `"csh"`: compound symmetry, one correlation between every pair
+#'   of times, with one variance or a variance per time.  For \eqn{k} times the
+#'   correlation lies between \eqn{-1/(k-1)} and 1, the range in which the
+#'   matrix is positive definite.
 #'
 #' The order of the times is that of `sort(unique(time), method = "radix")`:
 #' numeric order for numbers, the order of the levels for a factor, and the C
-#' locale's order for character strings.  Only the autoregressive structures
-#' depend on it.
+#' locale's order for character strings, which sorts as text (`"1"`, `"10"`,
+#' `"2"`).  Only the autoregressive structures depend on it: for `"ar1"` and
+#' `"ar1h"`, give `time` as a number or as a factor with its levels in the
+#' intended order.
 #'
 #' @section Which times are modeled:
 #' A time is modeled in a group when at least `min_quantified` units have a
@@ -112,7 +116,10 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #'   of `x`.
 #' @param group `NULL` (one model for all values), a vector the same length as
 #'   `x`, or a list or data frame of such vectors.  A model is fitted for each
-#'   combination of their values.
+#'   combination of their values.  A vector is named `"group"`, and an unnamed
+#'   element of a list `"group1"`, `"group2"`, and so on.  The groupings become
+#'   columns of the results, so none may have the name of another column:
+#'   `r paste0('"', mmrm_tobit_reserved_names, '"', collapse = ", ")`.
 #' @param log_x Model `log(x)` rather than `x`?  The values and limits are then
 #'   on the natural scale, as for [geomean_tobit()]: every quantified value,
 #'   and the limit of every censored value, must be above zero.
@@ -125,14 +132,22 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #' @param na.rm Are `NA` values of `x` dropped?  If `FALSE`, a group with an
 #'   `NA` value is not fitted (status `"na_not_removed"`).
 #' @param control A named list passed to `stats::optim()`, over a default of
-#'   `list(maxit = 1000)`.
+#'   `list(maxit = 1000)`.  Only these entries are accepted: `maxit`, the most
+#'   iterations (a whole number of at least 1), `reltol`, the relative
+#'   convergence tolerance (above zero; 1e-8 by default), and `abstol`, the
+#'   absolute one.  Under the default tolerance the estimates are accurate to
+#'   about 3e-4 relative; `control = list(reltol = 1e-12)` makes them
+#'   accurate to about 1e-6, at the cost of more iterations.
 #' @return An object of class `"mmrm_tobit"`, a list with:
 #'   * `fits`: a data frame with one row per group: the group's values, then
 #'     `status`, `covariance`, the number of modeled times (`n_time`) and of
 #'     the units, values, and censored values at those times (`n_unit`,
 #'     `n_value`, `n_censored`; for a fitted group, those that entered the
 #'     likelihood), the number of parameters, the log-likelihood
-#'     (on the scale of the modeled values), `stats::optim()`'s convergence
+#'     (`loglik`, of the modeled values: with `log_x = TRUE` it is the
+#'     likelihood of `log(x)`, equal to that of a fit of `log(x)` with
+#'     `log_x = FALSE`, and so not comparable, by AIC or otherwise, with a fit
+#'     of `x` itself), `stats::optim()`'s convergence
 #'     code, number of function evaluations, and message, `boundary` (what lies
 #'     on the boundary of the parameter space or how the optimizer failed, or
 #'     `NA`), and `assessed` (`TRUE` for a `"converged"` group).
@@ -182,7 +197,6 @@ mmrm_tobit <- function(x, unit, time, lower=-Inf, group=NULL, log_x=FALSE,
                        min_quantified=3L, min_fraction=0.5,
                        include_equal=TRUE, na.rm=TRUE, control=list()) {
   covariance <- match.arg(covariance)
-  mmrm_tobit_require_mvtnorm()
   tobit_check(is.numeric(x), "tobit_mean_error_x_not_numeric")
   tobit_check(length(x) > 0, "tobit_mean_error_no_values")
   group <- mmrm_tobit_group_list(group)
@@ -194,6 +208,7 @@ mmrm_tobit <- function(x, unit, time, lower=-Inf, group=NULL, log_x=FALSE,
   tobit_check(!anyNA(unit), "tobit_mean_error_unit_missing")
   tobit_check(!anyNA(time), "tobit_mean_error_time_missing")
   tobit_check(!any(vapply(X=group, FUN=anyNA, FUN.VALUE=logical(1))), "tobit_mean_error_group_missing")
+  tobit_check(!any(names(group) %in% mmrm_tobit_reserved_names), "tobit_mean_error_group_name_reserved")
   # The checks of lower that mean_tobit() makes, with the same classes
   tobit_check(is.numeric(lower), "tobit_mean_error_lower_not_numeric")
   tobit_check(all(!is.na(lower)), "tobit_mean_error_lower_missing")
@@ -211,10 +226,7 @@ mmrm_tobit <- function(x, unit, time, lower=-Inf, group=NULL, log_x=FALSE,
       min_fraction >= 0 && min_fraction <= 1,
     "tobit_mean_error_min_fraction_invalid"
   )
-  tobit_check(
-    is.list(control) && (length(control) == 0 || (!is.null(names(control)) && all(nzchar(names(control))))),
-    "tobit_mean_error_control_invalid"
-  )
+  tobit_check(mmrm_tobit_control_valid(control), "tobit_mean_error_control_invalid")
   control <- c(control, list(maxit=1000L)[setdiff("maxit", names(control))])
 
   n <- length(x)
@@ -254,6 +266,9 @@ mmrm_tobit <- function(x, unit, time, lower=-Inf, group=NULL, log_x=FALSE,
     }
   }
   mmrm_tobit_require_identifiable(prepared, covariance)
+  if (any(is.na(vapply(X=prepared, FUN="[[", FUN.VALUE=character(1), "status")))) {
+    mmrm_tobit_require_mvtnorm()
+  }
   fitted <- lapply(X=prepared, FUN=mmrm_tobit_fit_group, covariance=covariance, control=control)
 
   first <- match(seq_len(n_fit), fit_id)
@@ -302,6 +317,45 @@ mmrm_tobit_require_mvtnorm <- function() {
 #' @noRd
 mmrm_tobit_has_mvtnorm <- function() {
   requireNamespace("mvtnorm", quietly=TRUE)
+}
+
+#' Is a control list one that mmrm_tobit() passes to stats::optim()?
+#'
+#' Only the entries that leave the fit meaningful are accepted: \code{maxit}
+#' (at least one iteration, since \code{stats::optim()} reports a fit that
+#' never moved from its start as converged when it is zero), and the
+#' convergence tolerances \code{reltol} and \code{abstol}.
+#'
+#' @param control The list
+#' @return \code{TRUE} or \code{FALSE}
+#' @keywords internal
+#' @noRd
+mmrm_tobit_control_valid <- function(control) {
+  if (!is.list(control)) {
+    return(FALSE)
+  }
+  if (length(control) == 0) {
+    return(TRUE)
+  }
+  nm <- names(control)
+  if (is.null(nm) || anyNA(nm) || anyDuplicated(nm) || !all(nm %in% c("maxit", "reltol", "abstol"))) {
+    return(FALSE)
+  }
+  ok <- vapply(X=control, FUN=mmrm_tobit_is_number, FUN.VALUE=logical(1))
+  if (!all(ok)) {
+    return(FALSE)
+  }
+  (is.null(control$maxit) || (control$maxit >= 1 && is.finite(control$maxit) && control$maxit == round(control$maxit))) &&
+    (is.null(control$reltol) || (control$reltol > 0 && is.finite(control$reltol)))
+}
+
+#' Is an argument one number that is not NA?
+#' @param value The argument
+#' @return \code{TRUE} or \code{FALSE}
+#' @keywords internal
+#' @noRd
+mmrm_tobit_is_number <- function(value) {
+  is.numeric(value) && length(value) == 1 && !is.na(value)
 }
 
 #' Check that an argument is TRUE or FALSE
@@ -400,7 +454,7 @@ mmrm_tobit_prepare <- function(g, values, na.rm, min_quantified, min_fraction) {
   quantified <- !values$censored[present]
   n_value <- tabulate(at, nbins=length(times))
   n_quantified <- tabulate(at[quantified], nbins=length(times))
-  modeled <- n_quantified >= min_quantified & n_quantified >= min_fraction*n_value
+  modeled <- mmrm_tobit_enough(n_quantified, n_value, min_quantified, min_fraction)
   rows <- present[modeled[at]]
   units <- mmrm_tobit_units(values, rows, times[modeled])
   n_time <- sum(modeled)
@@ -434,6 +488,23 @@ mmrm_tobit_prepare <- function(g, values, na.rm, min_quantified, min_fraction) {
     n_censored=sum(values$censored[rows]),
     min_pairs=mmrm_tobit_min_pairs(units, n_time)
   )
+}
+
+#' Which times have enough quantified values to be modeled
+#'
+#' The fraction is compared with a relative tolerance, so a count exactly at
+#' the threshold is enough although \code{min_fraction*n_value} is not exact
+#' in floating point (0.55*100 is 55.000000000000007).
+#'
+#' @param n_quantified,n_value The numbers of quantified values and of values
+#'   at each time
+#' @inheritParams mmrm_tobit
+#' @return A logical vector, one per time
+#' @keywords internal
+#' @noRd
+mmrm_tobit_enough <- function(n_quantified, n_value, min_quantified, min_fraction) {
+  needed <- min_fraction*n_value
+  n_quantified >= min_quantified & n_quantified >= needed - sqrt(.Machine$double.eps)*pmax(1, needed)
 }
 
 #' Each unit's modeled values
@@ -547,9 +618,37 @@ mmrm_tobit_sigma <- function(theta, n_time, covariance) {
     if (covariance %in% c("ar1", "ar1h")) {
       tanh(eta)^lag
     } else {
-      ifelse(lag == 0, 1, stats::plogis(eta))
+      ifelse(lag == 0, 1, mmrm_tobit_cs_correlation(eta, n_time))
     }
   outer(sd, sd)*correlation
+}
+
+#' The common correlation of compound symmetry from its unconstrained
+#' parameter
+#'
+#' The correlation ranges over \eqn{(-1/(k-1), 1)} for \eqn{k} times, where
+#' the matrix is positive definite; its lower end makes the times sum to a
+#' constant, so the boundary rule sees it as a variance of zero.
+#'
+#' @param eta The unconstrained parameter
+#' @param n_time The number of modeled times, \eqn{k}
+#' @return The correlation
+#' @keywords internal
+#' @noRd
+mmrm_tobit_cs_correlation <- function(eta, n_time) {
+  floor <- -1/(n_time - 1)
+  floor + (1 - floor)*stats::plogis(eta)
+}
+
+#' The unconstrained parameter of a compound-symmetric correlation
+#' @param rho The correlation
+#' @inheritParams mmrm_tobit_cs_correlation
+#' @return The parameter
+#' @keywords internal
+#' @noRd
+mmrm_tobit_cs_eta <- function(rho, n_time) {
+  floor <- -1/(n_time - 1)
+  stats::qlogis((rho - floor)/(1 - floor))
 }
 
 #' Starting values of the parameters
@@ -584,8 +683,8 @@ mmrm_tobit_start <- function(units, n_time, covariance) {
       },
       ar1=c(log(mean(sd)), atanh(0.5)),
       ar1h=c(log(sd), atanh(0.5)),
-      cs=c(log(mean(sd)), 0),
-      csh=c(log(sd), 0)
+      cs=c(log(mean(sd)), mmrm_tobit_cs_eta(0.5, n_time)),
+      csh=c(log(sd), mmrm_tobit_cs_eta(0.5, n_time))
     )
   c(mu, cov)
 }

@@ -67,6 +67,7 @@ test_that("adjusted p-values follow the order the values were tested", {
 })
 
 test_that("p-values are adjusted within each group, which is the family", {
+  skip_on_cran()
   a <- sim_data(n=15, seed=1)
   b <- sim_data(n=15, seed=2)
   d <- rbind(a, b)
@@ -98,6 +99,7 @@ test_that("with no adjustment and alpha of one, every value is flagged in turn",
 # Planted outliers ####
 
 test_that("clean data at the default level raises no flag", {
+  skip_on_cran()
   d <- sim_data(n=40)
   out <- outlier_tobit(fit_sim(d, covariance="ar1h"))
   expect_equal(nrow(out), nrow(d))
@@ -108,6 +110,7 @@ test_that("clean data at the default level raises no flag", {
 })
 
 test_that("a planted low value and a planted censored value are flagged, and nothing else", {
+  skip_on_cran()
   d <- sim_data(n=40)
   low <- which(d$unit == "U010" & d$time == 4)
   d$x[low] <- signif(d$x[low]/20, 4)
@@ -136,6 +139,7 @@ test_that("the reference is on the scale of x", {
 })
 
 test_that("values that were not assessed have no p-value", {
+  skip_on_cran()
   d <- sim_data(n=20, lower=1)
   d$x[5] <- NA
   fit <- fit_sim(d, covariance="ar1h")

@@ -22,6 +22,13 @@ order: the group's values, \code{unit}, \code{time}, \code{x}, \code{censored}, 
 other values; with \code{log_x = TRUE}, its exponential, which is the
 conditional median of \code{x}, not its mean), \code{p_value}, \code{p_adjusted}, and
 \code{flagged}.  The last four are \code{NA} for a value that was not assessed.
+
+In a unit with a flagged value, the \code{reference} and \code{p_value} of its other
+values are those of the retest without the flagged value, not of the first
+test (a neighbor's p-value may fall, for example from 0.65 to 0.12, once a
+low value no longer drags its expectation down).  A unit with a single
+modeled value has no rest: the value is judged against the marginal
+distribution at its time.
 }
 \description{
 For each value that entered a converged fit of \code{\link[=mmrm_tobit]{mmrm_tobit()}}, computes the
