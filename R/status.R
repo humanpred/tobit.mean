@@ -1,9 +1,10 @@
 #' Status codes of a censored mean
 #'
 #' The \code{"status"} attribute of the results of \code{mean_tobit()},
-#' \code{geomean_tobit()}, and \code{sd_tobit()} is one of these codes.  It
-#' says how the result was reached, so a caller can act on it without reading
-#' the \code{"message"} attribute, whose text may change.
+#' \code{geomean_tobit()}, and \code{sd_tobit()}, and the \code{status}
+#' column of the \code{fits} of \code{mmrm_tobit()}, are among these codes.
+#' A status says how the result was reached, so a caller can act on it without
+#' reading the \code{"message"} attribute, whose text may change.
 #'
 #' Arithmetic on a result keeps its attributes, as it kept \code{"sd"} and
 #' \code{"message"} in 0.1.0: after \code{m + 1}, the \code{"status"} still
@@ -65,6 +66,21 @@ tobit_status_codes <-
     data.frame(
       status="optim_error",
       meaning="stats::optim() stopped with an error; the mean is NA."
+    ),
+    data.frame(
+      status="boundary",
+      meaning=paste(
+        "The fitted covariance of mmrm_tobit() is on the boundary of its parameter space; the values of the group",
+        "are not assessed."
+      )
+    ),
+    data.frame(
+      status="too_few_units",
+      meaning="The group of mmrm_tobit() has fewer than two units with values at the modeled times; it is not fitted."
+    ),
+    data.frame(
+      status="too_few_times",
+      meaning="The group of mmrm_tobit() has fewer than two modeled times; it is not fitted."
     )
   )
 

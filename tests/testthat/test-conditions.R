@@ -74,7 +74,34 @@ test_that("every class is raised through the real code path, with its message", 
       tobit_mean_warning_message_ignored=quote(as_sd_tobit(converged, message="bar")),
       tobit_mean_warning_status_ignored=quote(as_sd_tobit(converged, status="uncensored")),
       tobit_mean_warning_x_negative=quote(geomean_tobit(c(-1, 2, 3), lower=0.5)),
-      tobit_mean_warning_lower_negative=quote(geomean_tobit(c(1, 2, 3), lower=c(-1, 0.5, 0.5)))
+      tobit_mean_warning_lower_negative=quote(geomean_tobit(c(1, 2, 3), lower=c(-1, 0.5, 0.5))),
+      tobit_mean_error_x_not_numeric=quote(mmrm_tobit("1", unit=1, time=1)),
+      tobit_mean_error_no_values=quote(mmrm_tobit(numeric(0), unit=numeric(0), time=numeric(0))),
+      tobit_mean_error_keys_invalid=quote(mmrm_tobit(1:2, unit=1, time=1:2)),
+      tobit_mean_error_unit_missing=quote(mmrm_tobit(1:2, unit=c(1, NA), time=1:2)),
+      tobit_mean_error_time_missing=quote(mmrm_tobit(1:2, unit=1:2, time=c(1, NA))),
+      tobit_mean_error_group_missing=quote(mmrm_tobit(1:2, unit=1:2, time=1:2, group=c(1, NA))),
+      tobit_mean_error_flag_invalid=quote(mmrm_tobit(1:2, unit=1:2, time=1:2, log_x=NA)),
+      tobit_mean_error_min_quantified_invalid=quote(mmrm_tobit(1:2, unit=1:2, time=1:2, min_quantified=0)),
+      tobit_mean_error_min_fraction_invalid=quote(mmrm_tobit(1:2, unit=1:2, time=1:2, min_fraction=2)),
+      tobit_mean_error_control_invalid=quote(mmrm_tobit(1:2, unit=1:2, time=1:2, control=list(1))),
+      tobit_mean_error_log_nonpositive=quote(mmrm_tobit(c(0, 1), unit=1:2, time=1:2, log_x=TRUE)),
+      tobit_mean_error_duplicate_time=quote(mmrm_tobit(1:2, unit=c(1, 1), time=c(1, 1))),
+      tobit_mean_error_unidentifiable=quote(mmrm_tobit(1:4, unit=c(1, 1, 2, 2), time=c(1, 2, 1, 2), min_quantified=1)),
+      tobit_mean_error_mvtnorm_missing=quote(
+        testthat::with_mocked_bindings(mmrm_tobit(1:2, unit=1:2, time=1:2), mmrm_tobit_has_mvtnorm=function() FALSE)
+      ),
+      tobit_mean_error_not_mmrm_tobit=quote(outlier_tobit(list())),
+      tobit_mean_error_alpha_invalid=quote(outlier_tobit(structure(list(), class="mmrm_tobit"), alpha=2)),
+      tobit_mean_warning_boundary=quote(
+        mmrm_tobit(rep(c(1, 2, 3), 4), unit=rep(1:4, each=3), time=rep(1:3, 4), covariance="cs")
+      ),
+      tobit_mean_warning_not_converged=quote(
+        mmrm_tobit(
+          c(1, 2, 3, 2, 2, 5, 3, 1, 4, 1, 3, 3), unit=rep(1:4, each=3), time=rep(1:3, 4),
+          covariance="cs", control=list(maxit=1)
+        )
+      )
     )
   # A new class fails here until a case raises it.
   expect_setequal(names(cases), tobit_condition_classes$class)
