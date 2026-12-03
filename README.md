@@ -29,3 +29,18 @@ Calculate the mean of a vector where values at or below 0.5 are censored:
 library(tobit.mean)
 tobit.mean::mean_tobit(c(0, 1, 4, 10), lower = 0.5, distribution = "t")
 ```
+
+## Censored repeated measures
+
+`mmrm_tobit()` fits a censored mixed model for repeated measures (a mean at
+every time and a covariance across the times within a unit, such as a
+subject), and `outlier_tobit()` flags values that are improbable given the
+rest of their unit.  Both need the [mvtnorm](https://cran.r-project.org/package=mvtnorm)
+package.
+
+``` r
+fit <- mmrm_tobit(conc, unit = subject, time = nominal_time, lower = lloq,
+                  log_x = TRUE, covariance = "csh")
+outliers <- outlier_tobit(fit)
+outliers[which(outliers$flagged), ]
+```
