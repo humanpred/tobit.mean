@@ -119,14 +119,9 @@ test_that("the gradient of a probability floored at the smallest double is zero"
     mmrm_tobit_prob_below_score(c(-38.4, 5), c(0, 0), diag(2)),
     list(mean=c(0, 0), sigma=matrix(0, 2, 2))
   )
-  # On the lattice, a log-probability below the floor (mocked: mvtnorm's
-  # default tol keeps it above about -44 in practice)
+  # On the lattice
   expect_identical(
-    testthat::with_mocked_bindings(
-      mmrm_tobit_prob_below_score(rep(-40, 4), numeric(4), diag(4)),
-      slpmvnorm=function(...) list(logLik=-800, upper=matrix(40, 4, 1)),
-      .package="mvtnorm"
-    ),
+    mmrm_tobit_prob_below_score(rep(-40, 4), numeric(4), diag(4)),
     list(mean=numeric(4), sigma=matrix(0, 4, 4))
   )
 })

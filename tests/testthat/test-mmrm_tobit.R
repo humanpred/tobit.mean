@@ -49,6 +49,26 @@ test_that("the probability is the same at every evaluation, whatever the random 
 
 test_that("a probability too small to represent is floored rather than infinite", {
   expect_equal(mmrm_tobit_log_prob_below(c(-60, -60), c(0, 0), diag(2), precise=FALSE), log(.Machine$double.xmin))
+  for (precise in c(FALSE, TRUE)) {
+    expect_equal(
+      mmrm_tobit_log_prob_below(rep(-40, 4), numeric(4), diag(4), precise=precise),
+      log(.Machine$double.xmin)
+    )
+  }
+})
+
+test_that("the lattice keeps falling far into the tail, down to the floor", {
+  # Independent values: the probability is the product of the margins.
+  # mvtnorm's default tolerance flattened all three at about -44.
+  for (precise in c(FALSE, TRUE)) {
+    for (limit in c(-5, -10, -15)) {
+      expect_equal(
+        mmrm_tobit_log_prob_below(rep(limit, 4), numeric(4), diag(4), precise=precise),
+        4*stats::pnorm(limit, log.p=TRUE),
+        tolerance=1e-10, info=sprintf("limit %d, precise = %s", limit, precise)
+      )
+    }
+  }
 })
 
 test_that("the lattice is deterministic and inside the unit cube", {

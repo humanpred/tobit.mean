@@ -863,23 +863,32 @@ mmrm_tobit_log_prob_below <- function(upper, mean, sigma, precise) {
   if (k == 1) {
     return(stats::pnorm(upper, mean, sqrt(sigma[1, 1]), log.p=TRUE))
   }
-  p <-
-    if (k <= 3) {
-      mvtnorm::pmvnorm(
-        upper=upper, mean=mean, sigma=sigma,
-        algorithm=mvtnorm::TVPACK(abseps=if (precise) 1e-12 else 1e-8)
-      )
-    } else {
-      m <- if (precise) 20000L else 4000L
-      l <- t(chol(sigma))
-      exp(mvtnorm::lpmvnorm(
-        lower=matrix(-Inf, k, 1), upper=matrix(upper - mean, k, 1),
-        chol=mvtnorm::ltMatrices(l[lower.tri(l, diag=TRUE)], diag=TRUE, byrow=FALSE),
-        w=mmrm_tobit_lattice(k - 1L, m), M=m
-      ))
-    }
-  log(max(as.numeric(p), .Machine$double.xmin))
+  if (k <= 3) {
+    p <- mvtnorm::pmvnorm(
+      upper=upper, mean=mean, sigma=sigma,
+      algorithm=mvtnorm::TVPACK(abseps=if (precise) 1e-12 else 1e-8)
+    )
+    return(log(max(as.numeric(p), .Machine$double.xmin)))
+  }
+  m <- if (precise) 20000L else 4000L
+  l <- t(chol(sigma))
+  log_p <- mvtnorm::lpmvnorm(
+    lower=matrix(-Inf, k, 1), upper=matrix(upper - mean, k, 1),
+    chol=mvtnorm::ltMatrices(l[lower.tri(l, diag=TRUE)], diag=TRUE, byrow=FALSE),
+    w=mmrm_tobit_lattice(k - 1L, m), M=m, tol=mmrm_tobit_lattice_tol
+  )
+  max(log_p, log(.Machine$double.xmin))
 }
+
+#' The tolerance of mvtnorm::lpmvnorm() and mvtnorm::slpmvnorm(): each
+#' conditional probability of the lattice is floored here.  Their default,
+#' the machine epsilon, floors the log-probability of four values near -44
+#' (four limits 5 standard deviations below their means have about -60),
+#' making the likelihood flat where it should keep falling; zero gives NaN
+#' far in the tail.
+#' @keywords internal
+#' @noRd
+mmrm_tobit_lattice_tol <- .Machine$double.xmin
 
 #' A rank-1 lattice on the unit cube
 #'
