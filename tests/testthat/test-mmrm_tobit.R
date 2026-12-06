@@ -586,6 +586,66 @@ test_that("mmrm_tobit() reaches each status it gives, and each is the one its ca
   )
 })
 
+test_that("every group censored throughout gives each its status, with nothing fitted", {
+  d <- rbind(within(sim_data(n=10), arm <- "a"), within(sim_data(n=10, seed=2), arm <- "b"))
+  d$x <- 0
+  # Without mvtnorm, as no group is fitted
+  local_mocked_bindings(mmrm_tobit_has_mvtnorm=function() FALSE)
+  expect_no_warning(fit <- fit_sim(d, covariance="cs", group=list(arm=d$arm)))
+  expect_equal(fit$fits$arm, c("a", "b"))
+  expect_equal(fit$fits$status, rep("all_below_lower", 2))
+  expect_equal(fit$fits$assessed, c(FALSE, FALSE))
+  expect_equal(fit$mean, list(NULL, NULL))
+  expect_false(any(fit$values$modeled))
+})
+
+test_that("one or two groups censored throughout leave the fit of the others as it is alone", {
+  skip_on_cran()
+  arms <- c("a", "b", "c")
+  d <- rbind(
+    within(sim_data(n=12, seed=1), arm <- "a"),
+    within(sim_data(n=12, seed=2), arm <- "b"),
+    within(sim_data(n=12, seed=3), arm <- "c")
+  )
+  alone <- fit_sim(d[d$arm == "c", ], covariance="cs")
+  expect_equal(alone$fits$status, "converged")
+  for (n_censored in 1:2) {
+    censored_arms <- arms[seq_len(n_censored)]
+    e <- d
+    e$x[e$arm %in% censored_arms] <- 0
+    fit <- fit_sim(e, covariance="cs", group=list(arm=e$arm))
+    expect_equal(
+      fit$fits$status,
+      ifelse(arms %in% censored_arms, "all_below_lower", "converged"),
+      info=n_censored
+    )
+    expect_equal(fit$mean[[3]], alone$mean[[1]], info=n_censored)
+    expect_equal(fit$sigma[[3]], alone$sigma[[1]], info=n_censored)
+    expect_equal(fit$fits$loglik[3], alone$fits$loglik, info=n_censored)
+    expect_false(any(fit$values$modeled[e$arm %in% censored_arms]))
+    out <- outlier_tobit(fit)
+    expect_false(any(out$assessed[e$arm %in% censored_arms]))
+  }
+})
+
+test_that("all but one value censored leaves too few times to model", {
+  d <- sim_data(n=10)
+  d$x[-1] <- 0
+  expect_equal(fit_sim(d, covariance="cs")$fits$status, "too_few_times")
+  # Even when one quantified value is enough to model its time
+  fit <- fit_sim(d, covariance="cs", min_quantified=1, min_fraction=0)
+  expect_equal(fit$fits$status, "too_few_times")
+  expect_equal(fit$times$modeled, sim_times == d$time[1])
+  # And in a group beside one that is fitted
+  skip_on_cran()
+  e <- rbind(within(sim_data(n=12, seed=1), arm <- "a"), within(sim_data(n=12, seed=3), arm <- "c"))
+  alone <- fit_sim(e[e$arm == "c", ], covariance="cs")
+  e$x[e$arm == "a"][-1] <- 0
+  fit <- fit_sim(e, covariance="cs", group=list(arm=e$arm))
+  expect_equal(fit$fits$status, c("too_few_times", "converged"))
+  expect_equal(fit$mean[[2]], alone$mean[[1]])
+})
+
 test_that("missing values are dropped with na.rm, and their unit is still fitted", {
   skip_on_cran()
   d <- sim_data(n=10)
