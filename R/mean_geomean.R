@@ -15,7 +15,7 @@
 #'   fewer values.
 #' @param na.rm A logical value indicating whether \code{NA} values should be
 #'   stripped from \code{x} before the computation proceeds.
-#' @inheritDotParams stats::optim
+#' @inheritDotParams stats::optim -par -fn -gr -method -lower -upper
 #' @details When no values are censored, the ordinary \code{mean()} and
 #'   \code{sd()} are returned.  When there are no uncensored values, the mean
 #'   cannot be estimated and \code{NA} is returned.  When all values are equal
@@ -103,6 +103,7 @@ mean_tobit <- function(x,
         stats::optim(
           par=c(0, 0),
           fn=negLogLik_tobit,
+          gr=gradNegLogLik_tobit,
           method="L-BFGS-B",
           x=(x - std$center)/std$scale,
           lower_limit=(lower - std$center)/std$scale,

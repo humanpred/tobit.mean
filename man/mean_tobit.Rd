@@ -40,20 +40,6 @@ stripped from \code{x} before the computation proceeds.}
 \item{...}{
   Arguments passed on to \code{\link[stats:optim]{stats::optim}}
   \describe{
-    \item{\code{par}}{Initial values for the parameters to be optimized over.}
-    \item{\code{fn}}{A function to be minimized (or maximized), with first
-   argument the vector of parameters over which minimization is to take
-   place.  It should return a scalar result.}
-    \item{\code{gr}}{A function to return the gradient for the \code{"BFGS"},
-   \code{"CG"} and \code{"L-BFGS-B"} methods.  If it is \code{NULL}, a
-   finite-difference approximation will be used.
-
-   For the \code{"SANN"} method it specifies a function to generate a new
-   candidate point.  If it is \code{NULL} a default Gaussian Markov
-   kernel is used.}
-    \item{\code{method}}{The method to be used. See \sQuote{Details}.  Can be abbreviated.}
-    \item{\code{lower,upper}}{Bounds on the variables for the \code{"L-BFGS-B"}
-   method, or bounds in which to \emph{search} for method \code{"Brent"}.}
     \item{\code{control}}{a \code{\link{list}} of control parameters.  See \sQuote{Details}.}
     \item{\code{hessian}}{Logical. Should a numerically differentiated Hessian
    matrix be returned?}

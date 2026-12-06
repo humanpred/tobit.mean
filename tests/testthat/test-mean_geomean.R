@@ -230,6 +230,21 @@ test_that("geomean_tobit matches survreg on the log scale", {
   )
 })
 
+test_that("mean_tobit converges where a finite-difference gradient stopped in the line search", {
+  # With optim()'s finite-difference gradient, L-BFGS-B stopped with
+  # ABNORMAL_TERMINATION_IN_LNSRCH on this normal fit (and on the geomean_tobit()
+  # example above when R is built without long doubles).
+  x <- c(6.7, 2.1, 1.4, 1.7, 0.6)
+  expect_tobit(
+    mean_tobit(x, lower=1.4, distribution="norm"),
+    mu=1.7648702827, sd=2.9648674630, message=msg_converged
+  )
+  expect_tobit(
+    mean_tobit(x, lower=1.4, distribution="t"),
+    mu=1.6141966098, sd=3.1309731662, message=msg_converged
+  )
+})
+
 test_that("geomean_tobit with zeros below a positive lower limit", {
   expect_equal(
     geomean_tobit(c(0, 0.5, 1, 3, 4, 9), lower=0.8, distribution="norm"),
