@@ -427,9 +427,9 @@ test_that("a converged fit on the boundary keeps its estimates and is not assess
 })
 
 test_that("a numerical failure of the optimizer is an outcome, and any other error is not", {
-  failed <- mmrm_tobit_optim_failed("non-finite finite-difference value [6]")
-  expect_equal(failed$failure, "the optimizer failed numerically: non-finite finite-difference value [6]")
-  expect_equal(failed$message, "non-finite finite-difference value [6]")
+  failed <- mmrm_tobit_optim_failed("initial value in 'vmmin' is not finite")
+  expect_equal(failed$failure, "the optimizer failed numerically: initial value in 'vmmin' is not finite")
+  expect_equal(failed$message, "initial value in 'vmmin' is not finite")
   expect_null(failed$par)
   expect_equal(failed$convergence, NA_integer_)
   d <- degenerate_base()

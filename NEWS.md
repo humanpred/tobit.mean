@@ -19,7 +19,8 @@
   each group, a mean at every time and a multivariate normal covariance of a
   unit's values across the times (unstructured, AR(1) or compound symmetric,
   each with one variance or a variance per time), by exact maximum likelihood
-  with values at or below their lower limit left-censored there.  `log_x = TRUE`
+  with values at or below their lower limit left-censored there, giving the
+  optimizer the analytic gradient of the likelihood.  `log_x = TRUE`
   models `log(x)`, as `geomean_tobit()` does.  Each group's fit has a status
   from `tobit_status_codes`, which gains `"boundary"`, `"too_few_units"`, and
   `"too_few_times"`.

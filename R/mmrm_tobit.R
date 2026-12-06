@@ -7,12 +7,13 @@
 # values, times the probability that its censored values lie below their
 # limits given the quantified ones.
 #
-# The model is fitted by maximum likelihood with `stats::optim()` on an
-# unconstrained parameterization, so every candidate parameter vector is a
-# valid model: log-standard-deviations, a log-Cholesky factor for the
-# unstructured covariance, and a transformed correlation for the others.  The
-# values are standardized before fitting (as mean_tobit() does), so the
-# optimizer works near unit scale whatever the units of the data.
+# The model is fitted by maximum likelihood with `stats::optim()`, given the
+# gradient of mmrm_tobit_gradient.R, on an unconstrained parameterization, so
+# every candidate parameter vector is a valid model: log-standard-deviations,
+# a log-Cholesky factor for the unstructured covariance, and a transformed
+# correlation for the others.  The values are standardized before fitting (as
+# mean_tobit() does), so the optimizer works near unit scale whatever the
+# units of the data.
 
 #' Covariance structures that mmrm_tobit() fits
 #' @keywords internal
@@ -24,7 +25,11 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #' Fits, within each group, a model with a mean at every time and a
 #' multivariate normal covariance of a unit's values across the times (a mixed
 #' model for repeated measures), in which a value at or below its lower limit
-#' is left-censored at the limit.  The fit is by exact maximum likelihood.  To
+#' is left-censored at the limit.  The fit is by exact maximum likelihood.
+#' Unlike that of [mean_tobit()], this likelihood need not have a single
+#' maximum (a multivariate normal likelihood with incomplete data can have
+#' several), so the fit is the maximum the optimizer reaches from starting
+#' values computed from the data.  To
 #' judge each value against the rest of its unit under the fitted model, give
 #' the result to [outlier_tobit()].
 #'
@@ -87,7 +92,7 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #'   correlated within `1e-6` of one.  P-values from it would mean nothing,
 #'   however well `stats::optim()` converged.
 #' * `"optim_error"`: `stats::optim()` stopped at a non-finite log-likelihood
-#'   or finite difference.  Depending on the platform's arithmetic, this is how
+#'   or gradient.  Depending on the platform's arithmetic, this is how
 #'   the optimizer can fail on the way to the boundary; it is the same
 #'   situation as `"boundary"`, and has the same outcome.  Any other error from
 #'   `stats::optim()` is not caught.
@@ -995,20 +1000,22 @@ mmrm_tobit_standardize <- function(u, center, scale) {
 }
 
 #' Messages of the errors from stats::optim() that are a numerical failure of
-#' the fit rather than a bug: a non-finite objective at the start or a
-#' non-finite finite difference
+#' the fit rather than a bug: a non-finite objective at the start ("initial
+#' value in 'vmmin' is not finite"), the one such error BFGS raises when it is
+#' given the gradient
 #' @keywords internal
 #' @noRd
-mmrm_tobit_optim_failure_pattern <- "non-finite|not finite"
+mmrm_tobit_optim_failure_pattern <- "not finite"
 
 #' stats::optim() on one group
 #'
 #' A covariance the data cannot identify is reached either on the boundary,
 #' which \code{mmrm_tobit_boundary()} sees, or, depending on the platform's
-#' arithmetic, as a non-finite objective or finite difference that stops
-#' \code{stats::optim()} with an error.  The second is turned into a result
-#' whose \code{failure} carries the error's message; any other error
-#' propagates unchanged.
+#' arithmetic, as a numerical failure on the way there: a non-finite
+#' objective, which stops \code{stats::optim()} with an error, or a gradient
+#' that overflows, which \code{mmrm_tobit_nll_gradient()} reports through the
+#' restart established here.  A numerical failure becomes a result whose
+#' \code{failure} carries its message; any other error propagates unchanged.
 #'
 #' @param start The starting parameters
 #' @inheritParams mmrm_tobit_nll
@@ -1021,8 +1028,8 @@ mmrm_tobit_optim <- function(start, blocks, n_time, covariance, control) {
   opt <- withRestarts(
     withCallingHandlers(
       stats::optim(
-        par=start, fn=mmrm_tobit_nll, method="BFGS", control=control,
-        blocks=blocks, n_time=n_time, covariance=covariance
+        par=start, fn=mmrm_tobit_nll, gr=mmrm_tobit_nll_gradient, method="BFGS",
+        control=control, blocks=blocks, n_time=n_time, covariance=covariance
       ),
       error=mmrm_tobit_optim_handler
     ),

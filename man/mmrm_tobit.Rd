@@ -105,7 +105,11 @@ group's values (empty without \code{group}).
 Fits, within each group, a model with a mean at every time and a
 multivariate normal covariance of a unit's values across the times (a mixed
 model for repeated measures), in which a value at or below its lower limit
-is left-censored at the limit.  The fit is by exact maximum likelihood.  To
+is left-censored at the limit.  The fit is by exact maximum likelihood.
+Unlike that of \code{\link[=mean_tobit]{mean_tobit()}}, this likelihood need not have a single
+maximum (a multivariate normal likelihood with incomplete data can have
+several), so the fit is the maximum the optimizer reaches from starting
+values computed from the data.  To
 judge each value against the rest of its unit under the fitted model, give
 the result to \code{\link[=outlier_tobit]{outlier_tobit()}}.
 }
@@ -178,7 +182,7 @@ variance (as when every quantified value there is the same), or two times
 correlated within \code{1e-6} of one.  P-values from it would mean nothing,
 however well \code{stats::optim()} converged.
 \item \code{"optim_error"}: \code{stats::optim()} stopped at a non-finite log-likelihood
-or finite difference.  Depending on the platform's arithmetic, this is how
+or gradient.  Depending on the platform's arithmetic, this is how
 the optimizer can fail on the way to the boundary; it is the same
 situation as \code{"boundary"}, and has the same outcome.  Any other error from
 \code{stats::optim()} is not caught.
