@@ -342,6 +342,7 @@ test_that("groups are fitted separately, in an order that does not depend on the
   # A vector names its column "group", and unnamed list elements are numbered.
   expect_named(fit_sim(d, covariance="cs", group=d$arm)$fits[1], "group")
   expect_equal(fit_sim(d, covariance="cs", group=list(d$arm, per=d$period))$group_names, c("group1", "per"))
+  expect_equal(fit_sim(d, covariance="cs", group=list(d$arm, d$period))$group_names, c("group1", "group2"))
 })
 
 # Outcomes that are not a converged fit ####
