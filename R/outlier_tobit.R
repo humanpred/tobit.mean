@@ -11,8 +11,9 @@
 #' distribution function is the ratio of two multivariate normal probabilities,
 #' computed exactly as in the likelihood of [mmrm_tobit()].  A quantified
 #' value's p-value is twice the smaller tail probability of its value; a
-#' censored value's is the probability of being below its limit, which is
-#' small only where the model expects a quantified value.  The parameters are
+#' censored value's is the probability of being beyond its limit (below a
+#' lower limit, above an upper one), which is small only where the model
+#' expects a quantified value.  The parameters are
 #' the fit to all values, including the one being tested, so an extreme value
 #' widens the variance it is judged against and the test errs towards not
 #' flagging.
@@ -38,7 +39,8 @@
 #' @param adjust The multiplicity adjustment within each group: `"holm"`,
 #'   `"bonferroni"`, or `"none"`.
 #' @return A data frame with one row per value given to [mmrm_tobit()], in its
-#'   order: the group's values, `unit`, `time`, `x`, `censored`, `assessed`
+#'   order: the group's values, `unit`, `time`, `x`, `censored`, `above_upper`
+#'   (whether `x` is censored at its upper limit), `assessed`
 #'   (whether the value entered a `"converged"` fit and was tested),
 #'   `reference` (the conditional mean of the modeled value given the unit's
 #'   other values; with `log_x = TRUE`, its exponential, which is the
@@ -103,7 +105,7 @@ outlier_tobit <- function(object, alpha=0.05, adjust=c("holm", "bonferroni", "no
     list2DF(
       list(
         unit=values$unit, time=values$time, x=values$x, censored=values$censored,
-        assessed=!is.na(p_value), reference=reference, p_value=p_value, p_adjusted=p_adjusted,
+        above_upper=values$above_upper, assessed=!is.na(p_value), reference=reference, p_value=p_value, p_adjusted=p_adjusted,
         flagged=flagged
       ),
       nrow=n
@@ -243,31 +245,42 @@ outlier_tobit_one_test <- function(u, j, mu, sigma, excluded=rep(FALSE, length(u
     z <- backsolve(r, u$y[quantified] - mu[given], transpose=TRUE)
   }
   cond <- mmrm_tobit_conditional(target, given, z, r, mu, sigma)
+  rest_sign <- u$sign[censored]
   limits <- u$y[censored]
   below_rest <-
     if (length(censored) > 0) {
-      mmrm_tobit_log_prob_below(limits, cond$mean[-1], cond$sigma[-1, -1, drop=FALSE], precise=TRUE)
+      rest <- mmrm_tobit_oriented(list(mean=cond$mean[-1], sigma=cond$sigma[-1, -1, drop=FALSE]), rest_sign)
+      mmrm_tobit_log_prob_below(rest_sign*limits, rest$mean, rest$sigma, precise=TRUE)
     } else {
       0
     }
-  lower <- exp(mmrm_tobit_log_prob_below(c(u$y[j], limits), cond$mean, cond$sigma, precise=TRUE) - below_rest)
+  expected <- unname(cond$mean[1])
   if (u$cens[j]) {
-    return(list(p=min(1, lower), expected=unname(cond$mean[1])))
+    return(list(p=outlier_tobit_tail(u$sign[j], u$y[j], limits, rest_sign, cond, below_rest), expected=expected))
   }
-  flipped <- outlier_tobit_flip_first(cond)
-  upper <- exp(mmrm_tobit_log_prob_below(c(-u$y[j], limits), flipped$mean, flipped$sigma, precise=TRUE) - below_rest)
-  list(p=min(1, 2*min(lower, upper)), expected=unname(cond$mean[1]))
+  lower <- outlier_tobit_tail(1, u$y[j], limits, rest_sign, cond, below_rest)
+  upper <- outlier_tobit_tail(-1, u$y[j], limits, rest_sign, cond, below_rest)
+  list(p=min(1, 2*min(lower, upper)), expected=expected)
 }
 
-#' The same distribution with its first component negated, so that an upper
-#' tail becomes a lower one and every probability stays P(Y < limit)
-#' @param cond A list with \code{mean} and \code{sigma}
-#' @return \code{cond}, with its first component negated
+#' One tail of a value given the rest of its unit
+#'
+#' \code{P(sign*Y <= sign*y)} given the quantified values and the censored
+#' values beyond their limits: the probability of the value and the censored
+#' values together, over that of the censored values alone.
+#'
+#' @param sign 1 for the lower tail, -1 for the upper
+#' @param y The value
+#' @param limits,rest_sign The limits and signs of the censored values
+#' @param cond The conditional distribution of the value (first) and the
+#'   censored values given the quantified ones
+#' @param below_rest The log-probability of the censored values alone
+#' @return The probability, at most 1
 #' @keywords internal
 #' @noRd
-outlier_tobit_flip_first <- function(cond) {
-  cond$mean[1] <- -cond$mean[1]
-  cond$sigma[1, -1] <- -cond$sigma[1, -1]
-  cond$sigma[-1, 1] <- -cond$sigma[-1, 1]
-  cond
+outlier_tobit_tail <- function(sign, y, limits, rest_sign, cond, below_rest) {
+  signs <- c(sign, rest_sign)
+  oriented <- mmrm_tobit_oriented(cond, signs)
+  log_p <- mmrm_tobit_log_prob_below(signs*c(y, limits), oriented$mean, oriented$sigma, precise=TRUE)
+  min(1, exp(log_p - below_rest))
 }

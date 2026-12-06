@@ -240,6 +240,61 @@ test_that("with one censored value, the log-likelihood is the one computed direc
   expect_lt(mu[1], mean(y[complete, 1]))
 })
 
+# The negative log-likelihood of an unstructured two-time model, written out
+# for units whose values are all quantified (`y`, one row per unit) or all
+# censored (between `lo` and `hi`, one row per unit).  The covariance
+# is p[3:5] through its Cholesky factor, with the diagonal on the log scale.
+two_time_nll <- function(p, y, lo, hi) {
+  chol_l <- matrix(c(exp(p[3]), p[4], 0, exp(p[5])), 2)
+  sigma <- chol_l %*% t(chol_l)
+  censored <- vapply(
+    X=seq_len(nrow(lo)),
+    FUN=function(i) log(mvtnorm::pmvnorm(lower=lo[i, ], upper=hi[i, ], mean=p[1:2], sigma=sigma)),
+    FUN.VALUE=numeric(1)
+  )
+  -(sum(mvtnorm::dmvnorm(y, p[1:2], sigma, log=TRUE)) + sum(censored))
+}
+
+two_time_mle <- function(y, lo, hi) {
+  start_l <- t(chol(two_times_s))
+  start <- c(colMeans(y), log(start_l[1, 1]), start_l[2, 1], log(start_l[2, 2]))
+  opt <- stats::optim(
+    start, two_time_nll, y=y, lo=lo, hi=hi, method="BFGS", control=list(reltol=1e-14, maxit=1000)
+  )
+  chol_l <- matrix(c(exp(opt$par[3]), opt$par[4], 0, exp(opt$par[5])), 2)
+  list(mean=opt$par[1:2], sigma=chol_l %*% t(chol_l), loglik=-opt$value)
+}
+
+test_that("a unit censored throughout, below its lower limits or some above its upper, gives the maximum computed directly", {
+  # The six units of two_times, quantified between 0.3 and 4, and a seventh
+  # censored at both times: below 0.3 at both, or below 0.3 at time 1 and
+  # above 4 at time 2.  The censored unit contributes only the probability of
+  # its rectangle.
+  seventh <- list(below=c(0.1, 0.2), mixed=c(0.2, 6))
+  rectangle <- list(
+    below=list(lower=c(-Inf, -Inf), upper=c(0.3, 0.3)),
+    mixed=list(lower=c(-Inf, 4), upper=c(0.3, Inf))
+  )
+  for (case in names(seventh)) {
+    d <- rbind(two_times, data.frame(unit="U7", time=c(1, 2), x=seventh[[case]]))
+    fit <- mmrm_tobit(
+      d$x, unit=d$unit, time=d$time, lower=0.3, upper=4, covariance="unstructured", control=tight
+    )
+    expect_equal(fit$fits$status, "converged", info=case)
+    expect_equal(fit$fits$n_unit, 7L, info=case)
+    expect_equal(fit$fits$n_censored, 2L, info=case)
+    expect_equal(fit$values$modeled, rep(TRUE, 14), info=case)
+    expect_equal(fit$values$above_upper, d$x > 4, info=case)
+    expect_equal(fit$values$y, pmin(pmax(d$x, 0.3), 4), info=case)
+    direct <- two_time_mle(
+      two_times_y, matrix(rectangle[[case]]$lower, 1), matrix(rectangle[[case]]$upper, 1)
+    )
+    expect_equal(unname(fit$mean[[1]]), direct$mean, tolerance=tol_fit, info=case)
+    expect_equal(unname(fit$sigma[[1]]), direct$sigma, tolerance=tol_fit, info=case)
+    expect_equal(fit$fits$loglik, direct$loglik, tolerance=1e-8, info=case)
+  }
+})
+
 test_that("with log_x, the logarithms of the values and limits are modeled", {
   d <- two_times
   plain <- mmrm_tobit(log(d$x), unit=d$unit, time=d$time, lower=log(0.5), covariance="cs")
@@ -318,6 +373,56 @@ test_that("a time with too few quantified values is not modeled", {
   # Raising the count needed leaves too few times.
   stricter <- fit_sim(d, covariance="cs", min_quantified=21)
   expect_equal(stricter$fits$status, "too_few_times")
+})
+
+test_that("a time censored throughout is not modeled, and the fit is the one without it", {
+  skip_on_cran()
+  d <- sim_data(n=12)
+  d$upper <- 50
+  without <- fit_sim(d[d$time != 4, ], covariance="cs")
+  expect_equal(without$fits$status, "converged")
+  at_4 <- d$time == 4
+  censored_at_4 <- list(
+    below=rep(0, sum(at_4)),
+    # Alternately below 0.5 and above 50
+    mixed=rep(c(0, 100), length.out=sum(at_4))
+  )
+  for (case in names(censored_at_4)) {
+    e <- d
+    e$x[at_4] <- censored_at_4[[case]]
+    fit <- fit_sim(e, covariance="cs")
+    expect_equal(fit$fits$status, "converged", info=case)
+    expect_equal(fit$times$n_quantified[fit$times$time == 4], 0L, info=case)
+    expect_equal(fit$times$modeled, sim_times != 4, info=case)
+    expect_equal(fit$values$modeled, !at_4, info=case)
+    expect_equal(fit$values$above_upper, e$x > 50, info=case)
+    expect_equal(fit$mean, without$mean, info=case)
+    expect_equal(fit$sigma, without$sigma, info=case)
+    expect_equal(fit$fits$loglik, without$fits$loglik, info=case)
+    expect_false(any(outlier_tobit(fit)$assessed[at_4]), info=case)
+  }
+})
+
+test_that("a subject censored throughout is fitted, below its lower limits or some above its upper", {
+  skip_on_cran()
+  d <- sim_data(n=12)
+  d$upper <- 50
+  first <- d$unit == "U001"
+  censored_first <- list(below=rep(0, 6), mixed=c(0, 100, 0, 100, 100, 0))
+  for (case in names(censored_first)) {
+    e <- d
+    e$x[first] <- censored_first[[case]]
+    fit <- fit_sim(e, covariance="ar1h")
+    expect_equal(fit$fits$status, "converged", info=case)
+    expect_equal(fit$fits$n_unit, 12L, info=case)
+    expect_equal(fit$fits$n_censored, sum(e$x <= 0.5 | e$x >= 50), info=case)
+    expect_equal(fit$values$modeled, rep(TRUE, nrow(e)), info=case)
+    expect_equal(fit$values$censored[first], rep(TRUE, 6), info=case)
+    expect_equal(fit$values$above_upper[first], censored_first[[case]] == 100, info=case)
+    out <- outlier_tobit(fit)
+    expect_equal(out$assessed[first], rep(TRUE, 6), info=case)
+    expect_true(all(out$p_value[first] > 0 & out$p_value[first] <= 1), info=case)
+  }
 })
 
 # Reproducibility ####
@@ -461,7 +566,9 @@ test_that("a censored limit below its time's value, or two values at a time, is 
   expect_true(fit$fits$status %in% c("boundary", "optim_error"))
   expect_equal(fit$fits$n_censored, 1L)
   # mmrm_tobit_single_value() on its own, at times 1 and 2
-  values <- data.frame(time=c(1, 1, 2, 2, 2), y=c(3, 3, 5, 5, 4), censored=c(FALSE, FALSE, FALSE, FALSE, TRUE))
+  values <- data.frame(
+    time=c(1, 1, 2, 2, 2), y=c(3, 3, 5, 5, 4), censored=c(FALSE, FALSE, FALSE, FALSE, TRUE), above_upper=FALSE
+  )
   # The censored value at time 2 has its limit 4 below 5.
   expect_null(mmrm_tobit_single_value(values, 1:5, c(1, 2)))
   values$y[5] <- 5
@@ -472,6 +579,16 @@ test_that("a censored limit below its time's value, or two values at a time, is 
   expect_null(mmrm_tobit_single_value(values, 1:5, c(1, 2)))
   # Only the modeled rows count.
   expect_equal(mmrm_tobit_single_value(values, 1:4, c(1, 2)), c(3, 5))
+  # A value censored above its upper limit bounds the likelihood when the
+  # limit is above its time's value, and not when it is at or below it.
+  values$censored[5] <- TRUE
+  values$above_upper[5] <- TRUE
+  values$y[5] <- 6
+  expect_null(mmrm_tobit_single_value(values, 1:5, c(1, 2)))
+  values$y[5] <- 5
+  expect_equal(mmrm_tobit_single_value(values, 1:5, c(1, 2)), c(3, 5))
+  values$y[5] <- 4
+  expect_equal(mmrm_tobit_single_value(values, 1:5, c(1, 2)), c(3, 5))
 })
 
 test_that("the boundary is named: a time of no variance given the others, or a correlation of one", {
@@ -557,6 +674,8 @@ test_that("mmrm_tobit() reaches each status it gives, and each is the one its ca
     na_not_removed=within(d, x[3] <- NA),
     all_na=within(d, x <- NA_real_),
     all_below_lower=within(d, x <- 0),
+    all_above_upper=within(d, {upper <- 50; x <- 100}),
+    none_between=within(d, {upper <- 50; x <- ifelse(seq_along(x) %% 2 == 0, 100, 0)}),
     too_few_units=d[d$unit == "U001", ],
     too_few_times=d[d$time == 2, ]
   )
@@ -582,7 +701,7 @@ test_that("mmrm_tobit() reaches each status it gives, and each is the one its ca
   # and of values all equal above.
   expect_setequal(
     c(names(cases), "boundary", "optim_error", "not_converged", "single_value"),
-    setdiff(tobit_status_codes$status, c("no_values", "uncensored", "all_above_upper", "none_between"))
+    setdiff(tobit_status_codes$status, c("no_values", "uncensored"))
   )
 })
 
@@ -694,12 +813,25 @@ test_that("each invalid input is refused with its class", {
   # A missing limit is refused whether or not its value would be censored.
   expect_error(mmrm_tobit(d$x, d$unit, d$time, lower=replace(d$lower, 1, NA)), class="tobit_mean_error_lower_missing")
   expect_error(mmrm_tobit(d$x, d$unit, d$time, lower=c(1, 2)), class="tobit_mean_error_lower_length")
+  expect_error(mmrm_tobit(d$x, d$unit, d$time, upper="a"), class="tobit_mean_error_upper_not_numeric")
+  expect_error(mmrm_tobit(d$x, d$unit, d$time, upper=replace(d$x + 100, 1, NA)), class="tobit_mean_error_upper_missing")
+  expect_error(mmrm_tobit(d$x, d$unit, d$time, upper=c(1, 2)), class="tobit_mean_error_upper_length")
+  expect_error(mmrm_tobit(d$x, d$unit, d$time, lower=1, upper=1), class="tobit_mean_error_limits_not_ordered")
+  expect_error(
+    mmrm_tobit(d$x, d$unit, d$time, lower=replace(d$lower, 3, 200), upper=100),
+    class="tobit_mean_error_limits_not_ordered"
+  )
   expect_error(mmrm_tobit(replace(d$x, 2, Inf), d$unit, d$time), class="tobit_mean_error_x_not_finite")
   expect_error(mmrm_tobit(replace(d$x, 2, -Inf), d$unit, d$time), class="tobit_mean_error_x_not_finite")
   # With log_x, a quantified value or a censored value's limit at or below zero
   expect_error(fit_sim(within(d, lower <- 0)), class="tobit_mean_error_log_nonpositive")
   expect_error(
     mmrm_tobit(replace(d$x, 2, -1), d$unit, d$time, lower=-2, log_x=TRUE),
+    class="tobit_mean_error_log_nonpositive"
+  )
+  # A value censored at an upper limit at or below zero
+  expect_error(
+    mmrm_tobit(replace(d$x, 2, 1), d$unit, d$time, lower=-2, upper=replace(d$x + 100, 2, 0), log_x=TRUE),
     class="tobit_mean_error_log_nonpositive"
   )
   expect_error(fit_sim(rbind(d, d[1, ])), class="tobit_mean_error_duplicate_time")

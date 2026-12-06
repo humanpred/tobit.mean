@@ -2,9 +2,9 @@
 #
 # Within one group, the values of a unit across the times are modeled as
 # multivariate normal: a mean for every time, and a covariance across the
-# times.  A censored value is left-censored at its limit, never set to a
-# number.  Each unit's likelihood is exact: the density of its quantified
-# values, times the probability that its censored values lie below their
+# times.  A censored value is left- or right-censored at its limit, never set
+# to a number.  Each unit's likelihood is exact: the density of its quantified
+# values, times the probability that its censored values lie beyond their
 # limits given the quantified ones.
 #
 # The model is fitted by maximum likelihood with `stats::optim()`, given the
@@ -25,7 +25,8 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #' Fits, within each group, a model with a mean at every time and a
 #' multivariate normal covariance of a unit's values across the times (a mixed
 #' model for repeated measures), in which a value at or below its lower limit
-#' is left-censored at the limit.  The fit is by exact maximum likelihood.
+#' is left-censored there and one at or above its upper limit is
+#' right-censored there.  The fit is by exact maximum likelihood.
 #' Unlike that of [mean_tobit()], this likelihood need not have a single
 #' maximum (a multivariate normal likelihood with incomplete data can have
 #' several), so the fit is the maximum the optimizer reaches from starting
@@ -79,11 +80,14 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #' Each group has a `status`, one of [tobit_status_codes]:
 #' * `"na_not_removed"`: some values were `NA` and `na.rm` is `FALSE`.
 #' * `"all_na"`: every value was `NA`.
-#' * `"all_below_lower"`: every value was censored.
+#' * `"all_below_lower"`, `"all_above_upper"`, `"none_between"`: every value
+#'   was censored, all at the lower limit, all at the upper limit, or some at
+#'   each.
 #' * `"too_few_units"`: fewer than two units, so nothing varies between units.
 #' * `"too_few_times"`: fewer than two times are modeled.
 #' * `"single_value"`: at every modeled time, the quantified values are one
-#'   number and no censored value there has its limit below it (as when every
+#'   number, no value censored there at a lower limit has the limit below it,
+#'   and none censored at an upper limit has the limit above it (as when every
 #'   value is the same).  The likelihood then grows without bound as the
 #'   variances go to zero, so nothing is fitted: the mean at each time is that
 #'   number, and the standard deviations and covariance are `NA`.
@@ -114,16 +118,17 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #' the values.
 #'
 #' @param x A numeric vector of values.  A value at or below its `lower` limit
-#'   (below it, with `include_equal = FALSE`) is censored there; its own value
-#'   is not used.
+#'   (below it, with `include_equal = FALSE`) is censored there, and one at or
+#'   above its `upper` limit (above it) is censored there; a censored value's
+#'   own value is not used.
 #' @param unit A vector, the same length as `x`, identifying the unit (for
 #'   example, the subject) each value belongs to.  The values of one unit are
 #'   correlated; units are independent.
 #' @param time A vector, the same length as `x`, giving the time or occasion of
 #'   each value: a discrete factor of the repeated measures, with one mean per
 #'   level.  A unit may have at most one value at each time in a group.
-#' @param lower The lower limit for censoring `x`: one value, or one per value
-#'   of `x`.
+#' @param lower,upper The lower and upper limits for censoring `x`: one value,
+#'   or one per value of `x`, with each `lower` below its `upper`.
 #' @param group `NULL` (one model for all values), a vector the same length as
 #'   `x`, or a list or data frame of such vectors.  A model is fitted for each
 #'   combination of their values.  A vector is named `"group"`, and an unnamed
@@ -137,8 +142,8 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #'   section on covariance structures.
 #' @param min_quantified,min_fraction Which times are modeled; see the section
 #'   on which times are modeled.
-#' @param include_equal Is a value equal to its lower limit censored (`TRUE`)
-#'   or quantified (`FALSE`)?
+#' @param include_equal Is a value equal to its lower or upper limit censored
+#'   (`TRUE`) or quantified (`FALSE`)?
 #' @param na.rm Are `NA` values of `x` dropped?  If `FALSE`, a group with an
 #'   `NA` value is not fitted (status `"na_not_removed"`).
 #' @param control A named list passed to `stats::optim()`, over a default of
@@ -174,7 +179,8 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #'     for `"single_value"`).
 #'   * `values`: a data frame with one row per value of `x`, in its order: the
 #'     row of `fits` it belongs to (`fit`), `unit`, `time`, `x`, `lower`,
-#'     `censored`, `y` (the modeled value: `x`, its limit when censored, and
+#'     `upper`, `censored` (at either limit), `above_upper` (censored at the
+#'     upper limit), `y` (the modeled value: `x`, its limit when censored, and
 #'     their logarithm with `log_x = TRUE`), and `modeled` (whether it entered
 #'     the model).
 #'   * `group_names`: the names of the columns of `fits` that hold the
@@ -203,7 +209,7 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #' fit$fits[, c("status", "n_unit", "n_time", "n_censored", "loglik")]
 #' fit$times
 #' @export
-mmrm_tobit <- function(x, unit, time, lower=-Inf, group=NULL, log_x=FALSE,
+mmrm_tobit <- function(x, unit, time, lower=-Inf, upper=Inf, group=NULL, log_x=FALSE,
                        covariance=c("unstructured", "ar1", "ar1h", "cs", "csh"),
                        min_quantified=3L, min_fraction=0.5,
                        include_equal=TRUE, na.rm=TRUE, control=list()) {
@@ -220,10 +226,14 @@ mmrm_tobit <- function(x, unit, time, lower=-Inf, group=NULL, log_x=FALSE,
   tobit_check(!anyNA(time), "tobit_mean_error_time_missing")
   tobit_check(!any(vapply(X=group, FUN=anyNA, FUN.VALUE=logical(1))), "tobit_mean_error_group_missing")
   tobit_check(!any(names(group) %in% mmrm_tobit_reserved_names), "tobit_mean_error_group_name_reserved")
-  # The checks of lower that mean_tobit() makes, with the same classes
+  # The checks of lower and upper that mean_tobit() makes, with the same classes
   tobit_check(is.numeric(lower), "tobit_mean_error_lower_not_numeric")
   tobit_check(all(!is.na(lower)), "tobit_mean_error_lower_missing")
   tobit_check(length(lower) %in% c(1, length(x)), "tobit_mean_error_lower_length")
+  tobit_check(is.numeric(upper), "tobit_mean_error_upper_not_numeric")
+  tobit_check(all(!is.na(upper)), "tobit_mean_error_upper_missing")
+  tobit_check(length(upper) %in% c(1, length(x)), "tobit_mean_error_upper_length")
+  tobit_check(all(lower < upper), "tobit_mean_error_limits_not_ordered")
   mmrm_tobit_check_flag(log_x)
   mmrm_tobit_check_flag(include_equal)
   mmrm_tobit_check_flag(na.rm)
@@ -242,17 +252,24 @@ mmrm_tobit <- function(x, unit, time, lower=-Inf, group=NULL, log_x=FALSE,
 
   n <- length(x)
   lower <- rep_len(lower, n)
+  upper <- rep_len(upper, n)
   missing_x <- is.na(x)
-  censored <- !missing_x & (if (include_equal) x <= lower else x < lower)
+  # A value cannot be at or below lower and at or above upper, as lower < upper.
+  below_lower <- !missing_x & (if (include_equal) x <= lower else x < lower)
+  above_upper <- !missing_x & (if (include_equal) x >= upper else x > upper)
+  censored <- below_lower | above_upper
   quantified <- !missing_x & !censored
   tobit_check(
-    all(is.finite(x[quantified])) && all(is.finite(lower[censored])),
+    all(is.finite(x[quantified])) && all(is.finite(lower[below_lower])) && all(is.finite(upper[above_upper])),
     "tobit_mean_error_x_not_finite"
   )
   if (log_x) {
-    tobit_check(all(x[quantified] > 0) && all(lower[censored] > 0), "tobit_mean_error_log_nonpositive")
+    tobit_check(
+      all(x[quantified] > 0) && all(lower[below_lower] > 0) && all(upper[above_upper] > 0),
+      "tobit_mean_error_log_nonpositive"
+    )
   }
-  value <- ifelse(censored, lower, x)
+  value <- ifelse(below_lower, lower, ifelse(above_upper, upper, x))
   y <- if (log_x) log(value) else value
 
   fit_id <- mmrm_tobit_key_id(group, n=n)
@@ -261,7 +278,8 @@ mmrm_tobit <- function(x, unit, time, lower=-Inf, group=NULL, log_x=FALSE,
 
   values <- list2DF(
     list(
-      fit=fit_id, unit=unit, time=time, x=x, lower=lower, censored=censored, y=y,
+      fit=fit_id, unit=unit, time=time, x=x, lower=lower, upper=upper, censored=censored,
+      above_upper=above_upper, y=y,
       modeled=rep(FALSE, n)
     ),
     nrow=n
@@ -483,7 +501,7 @@ mmrm_tobit_prepare <- function(g, values, na.rm, min_quantified, min_fraction) {
     } else if (length(present) == 0) {
       "all_na"
     } else if (!any(quantified)) {
-      "all_below_lower"
+      mmrm_tobit_all_censored_status(values$above_upper[present])
     } else if (length(unique(values$unit[present])) < 2) {
       "too_few_units"
     } else if (n_time < 2) {
@@ -514,6 +532,22 @@ mmrm_tobit_prepare <- function(g, values, na.rm, min_quantified, min_fraction) {
   )
 }
 
+#' The status of a group with every value censored
+#' @param above Whether each value is censored at its upper limit
+#' @return \code{"all_below_lower"}, \code{"all_above_upper"}, or
+#'   \code{"none_between"} (some of each), as for \code{mean_tobit()}
+#' @keywords internal
+#' @noRd
+mmrm_tobit_all_censored_status <- function(above) {
+  if (!any(above)) {
+    "all_below_lower"
+  } else if (all(above)) {
+    "all_above_upper"
+  } else {
+    "none_between"
+  }
+}
+
 #' Which times have enough quantified values to be modeled
 #'
 #' The fraction is compared with a relative tolerance, so a count exactly at
@@ -533,9 +567,10 @@ mmrm_tobit_enough <- function(n_quantified, n_value, min_quantified, min_fractio
 
 #' The value at each modeled time when the likelihood has no maximum
 #'
-#' At every modeled time the quantified values are one number and no censored
-#' value has its limit below it.  The likelihood then grows without bound as
-#' the variances go to zero, with the mean at each time that number.
+#' At every modeled time the quantified values are one number, no value
+#' censored at a lower limit has the limit below it, and none censored at an
+#' upper limit has the limit above it.  The likelihood then grows without
+#' bound as the variances go to zero, with the mean at each time that number.
 #'
 #' @param values The \code{values} data frame of \code{mmrm_tobit()}
 #' @param rows The rows of \code{values} at the modeled times
@@ -548,10 +583,11 @@ mmrm_tobit_single_value <- function(values, rows, times) {
   k <- factor(match(values$time[rows], times), levels=seq_along(times))
   y <- values$y[rows]
   censored <- values$censored[rows]
+  sign <- ifelse(values$above_upper[rows], -1, 1)
   low <- as.numeric(tapply(X=y[!censored], INDEX=k[!censored], FUN=min))
   high <- as.numeric(tapply(X=y[!censored], INDEX=k[!censored], FUN=max))
   # Every modeled time has a quantified value, so low and high are not NA.
-  if (any(low != high) || any(y[censored] < low[k[censored]])) {
+  if (any(low != high) || any(sign[censored]*(y[censored] - low[k[censored]]) < 0)) {
     return(NULL)
   }
   low
@@ -568,10 +604,11 @@ mmrm_tobit_single_value <- function(values, rows, times) {
 #' @param times The modeled times, in order
 #' @param y The values to use (the modeled values by default)
 #' @return A list with one element per unit: \code{k} (the indices of its
-#'   times), \code{y}, \code{cens} (censored or not), \code{q} and \code{yq}
-#'   (the quantified values' times and values), \code{c} and \code{yc} (the
-#'   censored values' times and limits), and \code{row} (rows of
-#'   \code{values})
+#'   times), \code{y}, \code{cens} (censored or not), \code{sign} (-1 for a
+#'   value censored at its upper limit, 1 otherwise), \code{q} and \code{yq}
+#'   (the quantified values' times and values), \code{c}, \code{yc}, and
+#'   \code{sc} (the censored values' times, limits, and signs), and
+#'   \code{row} (rows of \code{values})
 #' @keywords internal
 #' @noRd
 mmrm_tobit_units <- function(values, rows, times, y=values$y) {
@@ -582,7 +619,9 @@ mmrm_tobit_units <- function(values, rows, times, y=values$y) {
   unit_id <- mmrm_tobit_key_id(list(values$unit[rows]), n=length(rows))
   o <- order(unit_id, k, method="radix")
   by_unit <- split(o, factor(unit_id[o], levels=seq_len(max(unit_id))))
-  unname(lapply(X=by_unit, FUN=mmrm_tobit_unit, rows=rows, k=k, y=y, censored=values$censored))
+  unname(lapply(
+    X=by_unit, FUN=mmrm_tobit_unit, rows=rows, k=k, y=y, censored=values$censored, above=values$above_upper
+  ))
 }
 
 #' One unit's values, split once into quantified and censored so the
@@ -590,20 +629,21 @@ mmrm_tobit_units <- function(values, rows, times, y=values$y) {
 #'
 #' @param i Positions in \code{rows} of the unit's values, in time order
 #' @param rows,k The rows of \code{values} and the indices of their times
-#' @param y,censored The values and whether each is censored, for every row
-#'   of \code{values}
+#' @param y,censored,above The values, whether each is censored, and whether
+#'   it is censored at the upper limit, for every row of \code{values}
 #' @return See \code{mmrm_tobit_units()}
 #' @keywords internal
 #' @noRd
-mmrm_tobit_unit <- function(i, rows, k, y, censored) {
+mmrm_tobit_unit <- function(i, rows, k, y, censored, above) {
   r <- rows[i]
   cens <- censored[r]
+  sign <- ifelse(above[r], -1, 1)
   yy <- y[r]
   kk <- k[i]
   list(
-    k=kk, y=yy, cens=cens,
+    k=kk, y=yy, cens=cens, sign=sign,
     q=kk[!cens], yq=yy[!cens],
-    c=kk[cens], yc=yy[cens],
+    c=kk[cens], yc=yy[cens], sc=sign[cens],
     row=r
   )
 }
@@ -704,8 +744,8 @@ mmrm_tobit_cs_eta <- function(rho, n_time) {
 #' Starting values of the parameters
 #'
 #' At each time, the mean and standard deviation of the standardized values
-#' with every censored value placed one unit below its limit, and a
-#' correlation of one half.
+#' with every censored value placed one unit beyond its limit (below a lower
+#' limit, above an upper one), and a correlation of one half.
 #'
 #' @param units The units, from \code{mmrm_tobit_units()}, on the standardized
 #'   scale
@@ -718,7 +758,8 @@ mmrm_tobit_start <- function(units, n_time, covariance) {
   k <- unlist(lapply(X=units, FUN="[[", "k"))
   y <- unlist(lapply(X=units, FUN="[[", "y"))
   cens <- unlist(lapply(X=units, FUN="[[", "cens"))
-  z <- ifelse(cens, y - 1, y)
+  sign <- unlist(lapply(X=units, FUN="[[", "sign"))
+  z <- ifelse(cens, y - sign, y)
   k <- factor(k, levels=seq_len(n_time))
   mu <- as.numeric(tapply(X=z, INDEX=k, FUN=mean))
   sd <- as.numeric(tapply(X=z, INDEX=k, FUN=stats::sd))
@@ -866,8 +907,8 @@ mmrm_tobit_unit_ll <- function(u, mu, sigma) {
   if (length(u$c) == 0) {
     return(ll)
   }
-  cond <- mmrm_tobit_conditional(u$c, u$q, z, r, mu, sigma)
-  ll + mmrm_tobit_log_prob_below(u$yc, cond$mean, cond$sigma, precise=FALSE)
+  cond <- mmrm_tobit_oriented(mmrm_tobit_conditional(u$c, u$q, z, r, mu, sigma), u$sc)
+  ll + mmrm_tobit_log_prob_below(u$sc*u$yc, cond$mean, cond$sigma, precise=FALSE)
 }
 
 #' The mean and covariance of some times given quantified values at others
@@ -888,6 +929,21 @@ mmrm_tobit_conditional <- function(target, given, z, r, mu, sigma) {
     mean=mu[target] + drop(crossprod(a, z)),
     sigma=sigma[target, target, drop=FALSE] - crossprod(a)
   )
+}
+
+#' A distribution with some components negated
+#'
+#' A value censored at an upper limit b is \code{Y >= b}, which is
+#' \code{-Y <= -b}; negating its component makes every censored value a
+#' probability below a limit, \code{P(sign*Y <= sign*limit)}.
+#'
+#' @param cond A list with \code{mean} and \code{sigma}
+#' @param sign -1 for each component to negate, 1 for the others
+#' @return \code{cond}, with those components negated
+#' @keywords internal
+#' @noRd
+mmrm_tobit_oriented <- function(cond, sign) {
+  list(mean=sign*cond$mean, sigma=cond$sigma*outer(sign, sign))
 }
 
 #' log P(Y < upper) for a multivariate normal Y

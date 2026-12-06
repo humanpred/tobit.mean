@@ -9,6 +9,7 @@ mmrm_tobit(
   unit,
   time,
   lower = -Inf,
+  upper = Inf,
   group = NULL,
   log_x = FALSE,
   covariance = c("unstructured", "ar1", "ar1h", "cs", "csh"),
@@ -21,8 +22,9 @@ mmrm_tobit(
 }
 \arguments{
 \item{x}{A numeric vector of values.  A value at or below its \code{lower} limit
-(below it, with \code{include_equal = FALSE}) is censored there; its own value
-is not used.}
+(below it, with \code{include_equal = FALSE}) is censored there, and one at or
+above its \code{upper} limit (above it) is censored there; a censored value's
+own value is not used.}
 
 \item{unit}{A vector, the same length as \code{x}, identifying the unit (for
 example, the subject) each value belongs to.  The values of one unit are
@@ -32,15 +34,15 @@ correlated; units are independent.}
 each value: a discrete factor of the repeated measures, with one mean per
 level.  A unit may have at most one value at each time in a group.}
 
-\item{lower}{The lower limit for censoring \code{x}: one value, or one per value
-of \code{x}.}
+\item{lower, upper}{The lower and upper limits for censoring \code{x}: one value,
+or one per value of \code{x}, with each \code{lower} below its \code{upper}.}
 
 \item{group}{\code{NULL} (one model for all values), a vector the same length as
 \code{x}, or a list or data frame of such vectors.  A model is fitted for each
 combination of their values.  A vector is named \code{"group"}, and an unnamed
 element of a list \code{"group1"}, \code{"group2"}, and so on.  The groupings become
 columns of the results, so none may have the name of another column:
-"status", "covariance", "n_unit", "n_time", "n_value", "n_censored", "n_parameter", "loglik", "convergence", "n_evaluation", "message", "boundary", "assessed", "fit", "time", "n_quantified", "modeled", "mean", "sd", "unit", "x", "censored", "reference", "p_value", "p_adjusted", "flagged".}
+"status", "covariance", "n_unit", "n_time", "n_value", "n_censored", "n_parameter", "loglik", "convergence", "n_evaluation", "message", "boundary", "assessed", "fit", "time", "n_quantified", "modeled", "mean", "sd", "unit", "x", "censored", "above_upper", "reference", "p_value", "p_adjusted", "flagged".}
 
 \item{log_x}{Model \code{log(x)} rather than \code{x}?  The values and limits are then
 on the natural scale, as for \code{\link[=geomean_tobit]{geomean_tobit()}}: every quantified value,
@@ -52,8 +54,8 @@ section on covariance structures.}
 \item{min_quantified, min_fraction}{Which times are modeled; see the section
 on which times are modeled.}
 
-\item{include_equal}{Is a value equal to its lower limit censored (\code{TRUE})
-or quantified (\code{FALSE})?}
+\item{include_equal}{Is a value equal to its lower or upper limit censored
+(\code{TRUE}) or quantified (\code{FALSE})?}
 
 \item{na.rm}{Are \code{NA} values of \code{x} dropped?  If \code{FALSE}, a group with an
 \code{NA} value is not fitted (status \code{"na_not_removed"}).}
@@ -94,7 +96,8 @@ matrix, its rows and columns named by time (as \code{mean}, but all \code{NA}
 for \code{"single_value"}).
 \item \code{values}: a data frame with one row per value of \code{x}, in its order: the
 row of \code{fits} it belongs to (\code{fit}), \code{unit}, \code{time}, \code{x}, \code{lower},
-\code{censored}, \code{y} (the modeled value: \code{x}, its limit when censored, and
+\code{upper}, \code{censored} (at either limit), \code{above_upper} (censored at the
+upper limit), \code{y} (the modeled value: \code{x}, its limit when censored, and
 their logarithm with \code{log_x = TRUE}), and \code{modeled} (whether it entered
 the model).
 \item \code{group_names}: the names of the columns of \code{fits} that hold the
@@ -106,7 +109,8 @@ group's values (empty without \code{group}).
 Fits, within each group, a model with a mean at every time and a
 multivariate normal covariance of a unit's values across the times (a mixed
 model for repeated measures), in which a value at or below its lower limit
-is left-censored at the limit.  The fit is by exact maximum likelihood.
+is left-censored there and one at or above its upper limit is
+right-censored there.  The fit is by exact maximum likelihood.
 Unlike that of \code{\link[=mean_tobit]{mean_tobit()}}, this likelihood need not have a single
 maximum (a multivariate normal likelihood with incomplete data can have
 several), so the fit is the maximum the optimizer reaches from starting
@@ -170,11 +174,14 @@ Each group has a \code{status}, one of \link{tobit_status_codes}:
 \itemize{
 \item \code{"na_not_removed"}: some values were \code{NA} and \code{na.rm} is \code{FALSE}.
 \item \code{"all_na"}: every value was \code{NA}.
-\item \code{"all_below_lower"}: every value was censored.
+\item \code{"all_below_lower"}, \code{"all_above_upper"}, \code{"none_between"}: every value
+was censored, all at the lower limit, all at the upper limit, or some at
+each.
 \item \code{"too_few_units"}: fewer than two units, so nothing varies between units.
 \item \code{"too_few_times"}: fewer than two times are modeled.
 \item \code{"single_value"}: at every modeled time, the quantified values are one
-number and no censored value there has its limit below it (as when every
+number, no value censored there at a lower limit has the limit below it,
+and none censored at an upper limit has the limit above it (as when every
 value is the same).  The likelihood then grows without bound as the
 variances go to zero, so nothing is fitted: the mean at each time is that
 number, and the standard deviations and covariance are \code{NA}.

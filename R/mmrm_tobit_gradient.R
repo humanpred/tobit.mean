@@ -8,7 +8,8 @@
 #
 # A censored unit's likelihood is the density of its quantified values times
 # P(Yc <= b) under the conditional mean m and covariance S of its censored
-# times.  For one censored value that probability is pnorm(); for two or three
+# times, with a value censored at an upper limit negated (see
+# mmrm_tobit_oriented()).  For one censored value that probability is pnorm(); for two or three
 # the derivatives of P with respect to b are one- and two-dimensional
 # probabilities (Plackett's identity), and the derivative with respect to S is
 # half its Hessian in b; for four or more, mvtnorm::slpmvnorm() differentiates
@@ -68,7 +69,7 @@ mmrm_tobit_block_score <- function(b, mu, sigma) {
 #' With \code{r = yq - mu[q]}, \code{A = sigma[c, q] \%*\% solve(sigma[q, q])},
 #' the censored values have conditional mean \code{m = mu[c] + A r} and
 #' covariance \code{S = sigma[c, c] - A sigma[q, c]}; the gradient of
-#' \code{log P(Yc <= yc)} in \code{m} and \code{S} is carried back to
+#' \code{log P(sc*Yc <= sc*yc)} in \code{m} and \code{S} is carried back to
 #' \code{mu} and \code{sigma} through them.
 #'
 #' @inheritParams mmrm_tobit_unit_ll
@@ -92,8 +93,10 @@ mmrm_tobit_unit_score <- function(u, mu, sigma) {
     g_mu[qi] <- w
     g_sigma[qi, qi] <- 0.5*(tcrossprod(w) - precision)
   }
-  cond <- mmrm_tobit_conditional(u$c, u$q, z, r, mu, sigma)
-  s <- mmrm_tobit_prob_below_score(u$yc, cond$mean, cond$sigma)
+  cond <- mmrm_tobit_oriented(mmrm_tobit_conditional(u$c, u$q, z, r, mu, sigma), u$sc)
+  # The score in the negated components, carried back to the others by the
+  # same negation
+  s <- mmrm_tobit_oriented(mmrm_tobit_prob_below_score(u$sc*u$yc, cond$mean, cond$sigma), u$sc)
   g_mu[ci] <- g_mu[ci] + s$mean
   g_sigma[ci, ci] <- g_sigma[ci, ci] + s$sigma
   if (length(u$q) > 0) {

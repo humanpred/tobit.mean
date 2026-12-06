@@ -53,14 +53,16 @@ sim_data <- function(n=40, seed=20260929, lower=0.5) {
   mmrm_sim(n, sim_times, sim_mu, ar1h_sigma(sim_sd, sim_rho), lower=lower, seed=seed)
 }
 
+# The data's `upper` column, when it has one, gives the upper limits.
 fit_sim <- function(d, ...) {
-  mmrm_tobit(d$x, unit=d$unit, time=d$time, lower=d$lower, log_x=TRUE, ...)
+  upper <- if ("upper" %in% names(d)) d[["upper"]] else Inf
+  mmrm_tobit(d$x, unit=d$unit, time=d$time, lower=d$lower, upper=upper, log_x=TRUE, ...)
 }
 
-# A unit's values as mmrm_tobit_unit() gives them, at times 1, 2, ...
-unit_of <- function(y, cens) {
-  k <- seq_along(y)
-  list(k=k, y=y, cens=cens, q=k[!cens], yq=y[!cens], c=k[cens], yc=y[cens], row=k)
+# A unit's values as mmrm_tobit_unit() gives them, at the times k (1, 2, ...
+# by default); above marks values censored at an upper limit.
+unit_of <- function(y, cens, above=rep(FALSE, length(y)), k=seq_along(y)) {
+  mmrm_tobit_unit(seq_along(y), rows=seq_along(y), k=k, y=y, censored=cens, above=above)
 }
 
 # Six units at two times, nothing censored at a limit below 0.4: the maximum

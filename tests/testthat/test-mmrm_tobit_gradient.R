@@ -31,22 +31,28 @@ central_difference_sigma <- function(f, sigma, h=1e-5) {
   out
 }
 
-gradient_unit <- function(k, y, cens) {
-  list(k=k, y=y, cens=cens, q=k[!cens], yq=y[!cens], c=k[cens], yc=y[cens], row=seq_along(k))
-}
-
 # Units with no censored value, and with 1, 2, 3, 4, and 6 censored values,
-# with and without quantified values: every path of the gradient.
+# with and without quantified values, censored at lower limits, upper limits,
+# and both: every path of the gradient.
 gradient_units <- list(
-  gradient_unit(1:6, c(0.3, -0.2, 0.5, 0.1, -0.4, 0.2), rep(FALSE, 6)),
-  gradient_unit(c(1, 3, 6), c(0.1, 0.4, -0.3), rep(FALSE, 3)),
-  gradient_unit(1:6, c(0.3, -0.2, 0.5, 0.1, -0.4, 0.2), c(FALSE, TRUE, FALSE, FALSE, FALSE, FALSE)),
-  gradient_unit(c(1, 3, 4), c(0.1, -0.5, 0.2), c(TRUE, TRUE, FALSE)),
-  gradient_unit(1:6, c(0, -0.3, 0.4, 0.1, -0.6, 0.2), c(TRUE, FALSE, TRUE, FALSE, TRUE, FALSE)),
-  gradient_unit(1:6, c(-0.2, -0.3, 0.1, 0.1, -0.6, 0.2), c(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE)),
-  gradient_unit(1:6, c(-0.2, -0.3, 0.1, 0.1, -0.6, -0.1), rep(TRUE, 6)),
-  gradient_unit(c(2, 5), c(-0.1, 0.3), c(TRUE, TRUE)),
-  gradient_unit(4, -0.2, TRUE)
+  unit_of(c(0.3, -0.2, 0.5, 0.1, -0.4, 0.2), rep(FALSE, 6), k=1:6),
+  unit_of(c(0.1, 0.4, -0.3), rep(FALSE, 3), k=c(1, 3, 6)),
+  unit_of(c(0.3, -0.2, 0.5, 0.1, -0.4, 0.2), c(FALSE, TRUE, FALSE, FALSE, FALSE, FALSE), k=1:6),
+  unit_of(c(0.1, -0.5, 0.2), c(TRUE, TRUE, FALSE), k=c(1, 3, 4)),
+  unit_of(c(0, -0.3, 0.4, 0.1, -0.6, 0.2), c(TRUE, FALSE, TRUE, FALSE, TRUE, FALSE), k=1:6),
+  unit_of(c(-0.2, -0.3, 0.1, 0.1, -0.6, 0.2), c(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE), k=1:6),
+  unit_of(c(-0.2, -0.3, 0.1, 0.1, -0.6, -0.1), rep(TRUE, 6), k=1:6),
+  unit_of(c(-0.1, 0.3), c(TRUE, TRUE), k=c(2, 5)),
+  unit_of(-0.2, TRUE, k=4),
+  # Censored at an upper limit, alone and beside values censored at a lower one
+  unit_of(0.9, TRUE, above=TRUE, k=2),
+  unit_of(c(0.7, -0.3), c(TRUE, TRUE), above=c(TRUE, FALSE), k=c(3, 6)),
+  unit_of(c(0.2, 0.8, -0.5, 0.1), c(FALSE, TRUE, TRUE, TRUE), above=c(FALSE, TRUE, FALSE, TRUE), k=c(1, 2, 4, 5)),
+  unit_of(
+    c(-0.2, 0.9, 0.1, 0.8, -0.6, 0.2), c(TRUE, TRUE, FALSE, TRUE, TRUE, FALSE),
+    above=c(FALSE, TRUE, FALSE, TRUE, FALSE, FALSE), k=1:6
+  ),
+  unit_of(c(0.1, 0.8, 0.9, -0.4, -0.5, 0.95), rep(TRUE, 6), above=c(FALSE, TRUE, TRUE, FALSE, FALSE, TRUE), k=1:6)
 )
 
 test_that("the gradient of the negative log-likelihood agrees with central differences for every structure", {

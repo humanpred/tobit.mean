@@ -16,7 +16,8 @@ outlier_tobit(object, alpha = 0.05, adjust = c("holm", "bonferroni", "none"))
 }
 \value{
 A data frame with one row per value given to \code{\link[=mmrm_tobit]{mmrm_tobit()}}, in its
-order: the group's values, \code{unit}, \code{time}, \code{x}, \code{censored}, \code{assessed}
+order: the group's values, \code{unit}, \code{time}, \code{x}, \code{censored}, \code{above_upper}
+(whether \code{x} is censored at its upper limit), \code{assessed}
 (whether the value entered a \code{"converged"} fit and was tested),
 \code{reference} (the conditional mean of the modeled value given the unit's
 other values; with \code{log_x = TRUE}, its exponential, which is the
@@ -41,10 +42,11 @@ For each value, the distribution of its modeled value given the other
 values of its unit is computed under the fitted model.  Given only
 quantified values it is normal; given censored values as well, its
 distribution function is the ratio of two multivariate normal probabilities,
-computed exactly as in the likelihood of \code{\link[=mmrm_tobit]{mmrm_tobit()}}.  A quantified
+computed exactly as in the likelihood of [mmrm_tobit()].  A quantified
 value's p-value is twice the smaller tail probability of its value; a
-censored value's is the probability of being below its limit, which is
-small only where the model expects a quantified value.  The parameters are
+censored value's is the probability of being beyond its limit (below a
+lower limit, above an upper one), which is small only where the model
+expects a quantified value.  The parameters are
 the fit to all values, including the one being tested, so an extreme value
 widens the variance it is judged against and the test errs towards not
 flagging.

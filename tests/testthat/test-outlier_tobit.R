@@ -30,6 +30,48 @@ test_that("a censored value's p-value is its probability of being below its limi
   expect_equal(got$p, stats::pnorm(y[2], drop(m), sqrt(drop(v))))
 })
 
+test_that("a value censored at an upper limit has its probability of being above it", {
+  sigma <- ar1h_sigma(c(0.5, 0.4, 0.6), 0.5)
+  mu <- c(1, 2, 1.5)
+  y <- c(1.2, 2.6, 1.9)
+  got <- outlier_tobit_one_test(unit_of(y, c(FALSE, TRUE, FALSE), above=c(FALSE, TRUE, FALSE)), 2, mu, sigma)
+  others <- c(1, 3)
+  m <- mu[2] + sigma[2, others] %*% solve(sigma[others, others]) %*% (y[others] - mu[others])
+  v <- sigma[2, 2] - sigma[2, others] %*% solve(sigma[others, others]) %*% sigma[others, 2]
+  expect_equal(got$p, stats::pnorm(y[2], drop(m), sqrt(drop(v)), lower.tail=FALSE))
+})
+
+test_that("given neighbors censored at each limit, the p-value is a ratio of multivariate probabilities", {
+  sigma <- ar1h_sigma(c(0.5, 0.4, 0.6), 0.6)
+  mu <- c(1, 2, 1.5)
+  # Value 2 is quantified at 1.2; value 1 is censored below 0.4 and value 3
+  # above 2.4.
+  y <- c(0.4, 1.2, 2.4)
+  got <- outlier_tobit_one_test(
+    unit_of(y, c(TRUE, FALSE, TRUE), above=c(FALSE, FALSE, TRUE)), 2, mu, sigma
+  )
+  # Miwa's algorithm is deterministic, and with this many steps accurate to
+  # about 1e-10 here.
+  miwa <- mvtnorm::Miwa(steps=4096)
+  joint_lower <- mvtnorm::pmvnorm(
+    lower=c(-Inf, -Inf, 2.4), upper=c(0.4, 1.2, Inf), mean=mu, sigma=sigma, algorithm=miwa
+  )
+  joint_upper <- mvtnorm::pmvnorm(
+    lower=c(-Inf, 1.2, 2.4), upper=c(0.4, Inf, Inf), mean=mu, sigma=sigma, algorithm=miwa
+  )
+  rest <- mvtnorm::pmvnorm(lower=c(-Inf, 2.4), upper=c(0.4, Inf), mean=mu[-2], sigma=sigma[-2, -2])
+  expect_equal(got$p, as.numeric(2*min(joint_lower, joint_upper)/rest), tolerance=1e-6)
+  # Value 3, censored above 2.4, given value 1 censored below 0.4
+  got <- outlier_tobit_one_test(
+    unit_of(y, c(TRUE, FALSE, TRUE), above=c(FALSE, FALSE, TRUE)), 3, mu, sigma
+  )
+  s <- sigma[-2, -2] - outer(sigma[-2, 2], sigma[-2, 2])/sigma[2, 2]
+  m <- mu[c(1, 3)] + sigma[c(1, 3), 2]/sigma[2, 2]*(y[2] - mu[2])
+  both <- mvtnorm::pmvnorm(lower=c(-Inf, 2.4), upper=c(0.4, Inf), mean=m, sigma=s)
+  first <- stats::pnorm(0.4, m[1], sqrt(s[1, 1]))
+  expect_equal(got$p, as.numeric(both/first), tolerance=1e-6)
+})
+
 test_that("given a censored neighbor, the p-value is a ratio of multivariate probabilities", {
   sigma <- ar1h_sigma(c(0.5, 0.4), 0.6)
   mu <- c(1, 2)
@@ -124,6 +166,7 @@ test_that("a planted low value and a planted censored value are flagged, and not
   # planted: the conditional median is near the unplanted concentration.
   expect_gt(out$reference[low], 20*d$x[low]/3)
   expect_gt(out$reference[censored], 2)
+  expect_equal(out$above_upper, rep(FALSE, nrow(d)))
   # The planted value's neighbors are judged without it once it is flagged,
   # so it does not make them look high.
   neighbors <- out$unit == "U010" & out$time %in% c(2, 8)

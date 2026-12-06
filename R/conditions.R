@@ -12,7 +12,7 @@ mmrm_tobit_reserved_names <- c(
   # times
   "fit", "time", "n_quantified", "modeled", "mean", "sd",
   # outlier_tobit()
-  "unit", "x", "censored", "reference", "p_value", "p_adjusted", "flagged"
+  "unit", "x", "censored", "above_upper", "reference", "p_value", "p_adjusted", "flagged"
 )
 
 #' Classes of the errors and warnings of the censored statistics
