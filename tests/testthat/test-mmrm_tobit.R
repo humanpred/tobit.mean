@@ -59,7 +59,7 @@ test_that("a probability too small to represent is floored rather than infinite"
 
 test_that("the lattice keeps falling far into the tail, down to the floor", {
   # Independent values: the probability is the product of the margins.
-  # mvtnorm's default tolerance flattened all three at about -44.
+  # Before mvtnorm 1.5-0, the lattice flattened all three at about -44.
   for (precise in c(FALSE, TRUE)) {
     for (limit in c(-5, -10, -15)) {
       expect_equal(
@@ -783,4 +783,20 @@ test_that("without mvtnorm, the model is refused with the command to install it"
     class="tobit_mean_error_mvtnorm_missing"
   )
   expect_match(conditionMessage(err), "install.packages(\"mvtnorm\")", fixed=TRUE)
+})
+
+test_that("an mvtnorm older than the one required counts as missing", {
+  expect_true(mmrm_tobit_has_mvtnorm())
+  local_mocked_bindings(mmrm_tobit_mvtnorm_version="99.0")
+  expect_false(mmrm_tobit_has_mvtnorm())
+})
+
+test_that("the required mvtnorm is the same in DESCRIPTION, the check, and the message", {
+  suggests <- read.dcf(system.file("DESCRIPTION", package="tobit.mean"), fields="Suggests")
+  expect_match(suggests, paste0("mvtnorm (>= ", mmrm_tobit_mvtnorm_version, ")"), fixed=TRUE)
+  expect_match(
+    tobit_condition_message("tobit_mean_error_mvtnorm_missing", "error", detail=NULL),
+    paste0("version ", mmrm_tobit_mvtnorm_version, " or later"),
+    fixed=TRUE
+  )
 })

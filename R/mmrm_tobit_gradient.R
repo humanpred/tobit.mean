@@ -218,7 +218,7 @@ mmrm_tobit_prob_below_score_lattice <- function(upper, mean, sigma) {
   s <- mvtnorm::slpmvnorm(
     lower=matrix(-Inf, k, 1), upper=matrix(upper - mean, k, 1),
     chol=mvtnorm::ltMatrices(l[lower.tri(l, diag=TRUE)], diag=TRUE, byrow=FALSE),
-    w=mmrm_tobit_lattice(k - 1L, m), M=m, tol=mmrm_tobit_lattice_tol, logLik=TRUE
+    w=mmrm_tobit_lattice(k - 1L, m), M=m, logLik=TRUE
   )
   if (s$logLik <= log(.Machine$double.xmin)) {
     return(list(mean=numeric(k), sigma=matrix(0, k, k)))

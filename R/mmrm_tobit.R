@@ -327,8 +327,15 @@ mmrm_tobit_require_mvtnorm <- function() {
 #' @keywords internal
 #' @noRd
 mmrm_tobit_has_mvtnorm <- function() {
-  requireNamespace("mvtnorm", quietly=TRUE)
+  requireNamespace("mvtnorm", quietly=TRUE, versionCheck=list(op=">=", version=mmrm_tobit_mvtnorm_version))
 }
+
+#' The oldest mvtnorm that mmrm_tobit() and outlier_tobit() use: from it,
+#' lpmvnorm() and slpmvnorm() work on the log scale, so a log-probability far
+#' in the tail keeps falling rather than being floored near -44 for four values
+#' @keywords internal
+#' @noRd
+mmrm_tobit_mvtnorm_version <- "1.5-0"
 
 #' Is a control list one that mmrm_tobit() passes to stats::optim()?
 #'
@@ -913,20 +920,10 @@ mmrm_tobit_log_prob_below <- function(upper, mean, sigma, precise) {
   log_p <- mvtnorm::lpmvnorm(
     lower=matrix(-Inf, k, 1), upper=matrix(upper - mean, k, 1),
     chol=mvtnorm::ltMatrices(l[lower.tri(l, diag=TRUE)], diag=TRUE, byrow=FALSE),
-    w=mmrm_tobit_lattice(k - 1L, m), M=m, tol=mmrm_tobit_lattice_tol
+    w=mmrm_tobit_lattice(k - 1L, m), M=m
   )
   max(log_p, log(.Machine$double.xmin))
 }
-
-#' The tolerance of mvtnorm::lpmvnorm() and mvtnorm::slpmvnorm(): each
-#' conditional probability of the lattice is floored here.  Their default,
-#' the machine epsilon, floors the log-probability of four values near -44
-#' (four limits 5 standard deviations below their means have about -60),
-#' making the likelihood flat where it should keep falling; zero gives NaN
-#' far in the tail.
-#' @keywords internal
-#' @noRd
-mmrm_tobit_lattice_tol <- .Machine$double.xmin
 
 #' A rank-1 lattice on the unit cube
 #'

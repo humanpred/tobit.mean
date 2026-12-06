@@ -30,7 +30,7 @@
 * New `outlier_tobit()` judges each value of a converged `mmrm_tobit()` fit
   against the rest of its unit and flags those improbable after a Holm,
   Bonferroni, or no adjustment within each group.
-* `mmrm_tobit()` and `outlier_tobit()` need the mvtnorm package (1.3-6 or
+* `mmrm_tobit()` and `outlier_tobit()` need the mvtnorm package (1.5-0 or
   later), which is suggested rather than imported; when a fit or an assessment
   needs it and it is not installed, they stop with an error of class
   `tobit_mean_error_mvtnorm_missing`.

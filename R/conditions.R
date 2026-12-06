@@ -201,8 +201,8 @@ tobit_condition_classes <-
     ),
     data.frame(
       class="tobit_mean_error_mvtnorm_missing", type="error",
-      message="the mvtnorm package is required; install it with install.packages(\"mvtnorm\")",
-      meaning="mmrm_tobit() or outlier_tobit() was called without the mvtnorm package installed."
+      message="the mvtnorm package, version 1.5-0 or later, is required; install it with install.packages(\"mvtnorm\")",
+      meaning="mmrm_tobit() or outlier_tobit() was called without mvtnorm 1.5-0 or later installed."
     ),
     data.frame(
       class="tobit_mean_error_not_mmrm_tobit", type="error", message="'object' must be the result of mmrm_tobit()",
