@@ -28,6 +28,9 @@ Suggests:
     testthat (>= 3.0.0)
 Config/roxygen2/version: 8.1.1
 Config/testthat/edition: 3
+Config/testthat/parallel: true
+Config/testthat/start-first: mmrm_tobit, mmrm_tobit_gradient, conditions,
+    outlier_tobit
 Encoding: UTF-8
 Language: en-US
 Roxygen: list(markdown = TRUE)
