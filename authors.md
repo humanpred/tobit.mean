@@ -8,7 +8,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/humanpred/tobit.mean/blob/main/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/humanpred/tobit.mean/blob/v0.1.0/DESCRIPTION)
 
 Denney B (2026). *tobit.mean: Calculate Descriptive Statistics of
 Censored Vectors*. R package version 0.1.0.9000,
