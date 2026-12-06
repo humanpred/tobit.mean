@@ -23,7 +23,10 @@
   optimizer the analytic gradient of the likelihood.  `log_x = TRUE`
   models `log(x)`, as `geomean_tobit()` does.  Each group's fit has a status
   from `tobit_status_codes`, which gains `"boundary"`, `"too_few_units"`, and
-  `"too_few_times"`.
+  `"too_few_times"`.  A group whose values are all equal (at each time, with
+  no censored value's limit below it) has the status `"single_value"`: its
+  likelihood has no maximum, so the mean is stated as that value and nothing
+  is fitted.
 * New `outlier_tobit()` judges each value of a converged `mmrm_tobit()` fit
   against the rest of its unit and flags those improbable after a Holm,
   Bonferroni, or no adjustment within each group.

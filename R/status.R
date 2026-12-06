@@ -51,8 +51,9 @@ tobit_status_codes <-
     data.frame(
       status="single_value",
       meaning=paste(
-        "Some values were censored and all values were equal; the mean is that value and the standard",
-        "deviation is NA."
+        "All values were equal, so the likelihood has no maximum (in mean_tobit(), some were censored; in",
+        "mmrm_tobit(), at each modeled time, with no censored value's limit below it); the mean is that",
+        "value and the standard deviation is NA."
       )
     ),
     data.frame(

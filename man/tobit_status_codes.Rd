@@ -32,7 +32,7 @@ describes the fit that gave \code{m}, not the new value.
 \item{\code{"all_above_upper"}}{Every value was censored at the upper limit; the mean is NA.}
 \item{\code{"all_below_lower"}}{Every value was censored at the lower limit; the mean is NA.}
 \item{\code{"none_between"}}{Every value was censored, some at the lower limit and some at the upper; the mean is NA.}
-\item{\code{"single_value"}}{Some values were censored and all values were equal; the mean is that value and the standard deviation is NA.}
+\item{\code{"single_value"}}{All values were equal, so the likelihood has no maximum (in mean_tobit(), some were censored; in mmrm_tobit(), at each modeled time, with no censored value's limit below it); the mean is that value and the standard deviation is NA.}
 \item{\code{"converged"}}{The censored model was fit and stats::optim() converged.}
 \item{\code{"not_converged"}}{stats::optim() did not converge; the mean is NA.}
 \item{\code{"optim_error"}}{stats::optim() stopped with an error; the mean is NA.}

@@ -82,6 +82,11 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #' * `"all_below_lower"`: every value was censored.
 #' * `"too_few_units"`: fewer than two units, so nothing varies between units.
 #' * `"too_few_times"`: fewer than two times are modeled.
+#' * `"single_value"`: at every modeled time, the quantified values are one
+#'   number and no censored value there has its limit below it (as when every
+#'   value is the same).  The likelihood then grows without bound as the
+#'   variances go to zero, so nothing is fitted: the mean at each time is that
+#'   number, and the standard deviations and covariance are `NA`.
 #' * `"converged"`: the model was fitted and `stats::optim()` converged.
 #' * `"not_converged"`: `stats::optim()` stopped without converging (raise
 #'   `control = list(maxit = )`, or choose a structure with fewer parameters);
@@ -162,10 +167,11 @@ mmrm_tobit_structures <- c("unstructured", "ar1", "ar1h", "cs", "csh")
 #'     `modeled`, the fitted `mean` and `sd` of the modeled value (on the log
 #'     scale with `log_x = TRUE`), and `assessed`.
 #'   * `mean`: a list with one element per group: the fitted means, named by
-#'     time (`NULL` for a group not fitted, all `NA` for `"not_converged"` or
-#'     `"optim_error"`).
+#'     time (`NULL` for a group not fitted, the values of a `"single_value"`
+#'     group, all `NA` for `"not_converged"` or `"optim_error"`).
 #'   * `sigma`: a list with one element per group: the fitted covariance
-#'     matrix, its rows and columns named by time (as `mean`).
+#'     matrix, its rows and columns named by time (as `mean`, but all `NA`
+#'     for `"single_value"`).
 #'   * `values`: a data frame with one row per value of `x`, in its order: the
 #'     row of `fits` it belongs to (`fit`), `unit`, `time`, `x`, `lower`,
 #'     `censored`, `y` (the modeled value: `x`, its limit when censored, and
@@ -266,7 +272,7 @@ mmrm_tobit <- function(x, unit, time, lower=-Inf, group=NULL, log_x=FALSE,
     values=values, na.rm=na.rm, min_quantified=min_quantified, min_fraction=min_fraction
   )
   for (prep in prepared) {
-    if (is.na(prep$status)) {
+    if (is.na(prep$status) || identical(prep$status, "single_value")) {
       values$modeled[prep$rows] <- TRUE
     }
   }
@@ -445,7 +451,8 @@ mmrm_tobit_key_id <- function(keys, n) {
 #' @param values The \code{values} data frame of \code{mmrm_tobit()}
 #' @inheritParams mmrm_tobit
 #' @return A list: \code{status} (\code{NA} when the group is to be fitted),
-#'   \code{rows} (the rows of \code{values} at the modeled times),
+#'   \code{level} (for \code{"single_value"}, the value at each modeled
+#'   time; otherwise \code{NULL}), \code{rows} (the rows of \code{values} at the modeled times),
 #'   \code{times} (a data frame of the group's times), \code{units} (each
 #'   unit's modeled values, see \code{mmrm_tobit_units()}), the counts, and
 #'   \code{min_pairs}
@@ -479,8 +486,13 @@ mmrm_tobit_prepare <- function(g, values, na.rm, min_quantified, min_fraction) {
     } else {
       NA_character_
     }
+  level <- if (is.na(status)) mmrm_tobit_single_value(values, rows, times[modeled])
+  if (!is.null(level)) {
+    status <- "single_value"
+  }
   list(
     status=status,
+    level=level,
     rows=rows,
     times=list2DF(
       list(time=times, n_value=n_value, n_quantified=n_quantified, modeled=modeled),
@@ -510,6 +522,32 @@ mmrm_tobit_prepare <- function(g, values, na.rm, min_quantified, min_fraction) {
 mmrm_tobit_enough <- function(n_quantified, n_value, min_quantified, min_fraction) {
   needed <- min_fraction*n_value
   n_quantified >= min_quantified & n_quantified >= needed - sqrt(.Machine$double.eps)*pmax(1, needed)
+}
+
+#' The value at each modeled time when the likelihood has no maximum
+#'
+#' At every modeled time the quantified values are one number and no censored
+#' value has its limit below it.  The likelihood then grows without bound as
+#' the variances go to zero, with the mean at each time that number.
+#'
+#' @param values The \code{values} data frame of \code{mmrm_tobit()}
+#' @param rows The rows of \code{values} at the modeled times
+#' @param times The modeled times, in order
+#' @return The value at each modeled time, or \code{NULL} when the times are
+#'   not all of this kind
+#' @keywords internal
+#' @noRd
+mmrm_tobit_single_value <- function(values, rows, times) {
+  k <- factor(match(values$time[rows], times), levels=seq_along(times))
+  y <- values$y[rows]
+  censored <- values$censored[rows]
+  low <- as.numeric(tapply(X=y[!censored], INDEX=k[!censored], FUN=min))
+  high <- as.numeric(tapply(X=y[!censored], INDEX=k[!censored], FUN=max))
+  # Every modeled time has a quantified value, so low and high are not NA.
+  if (any(low != high) || any(y[censored] < low[k[censored]])) {
+    return(NULL)
+  }
+  low
 }
 
 #' Each unit's modeled values
@@ -944,12 +982,17 @@ mmrm_tobit_fit_group <- function(prep, covariance, control) {
     n_parameter=NA_integer_, loglik=NA_real_, convergence=NA_integer_, n_evaluation=NA_integer_,
     message=NA_character_, boundary=NA_character_, assessed=FALSE
   )
+  times$assessed <- rep(FALSE, nrow(times))
+  labels <- as.character(times$time[times$modeled])
+  if (identical(prep$status, "single_value")) {
+    times$mean[times$modeled] <- prep$level
+    sigma <- matrix(NA_real_, length(labels), length(labels), dimnames=list(labels, labels))
+    return(list(fit=fit, times=times, mean=stats::setNames(prep$level, labels), sigma=sigma))
+  }
   if (!is.na(prep$status)) {
-    times$assessed <- rep(FALSE, nrow(times))
     return(list(fit=fit, times=times, mean=NULL, sigma=NULL))
   }
   n_time <- prep$n_time
-  labels <- as.character(times$time[times$modeled])
   # The likelihood is location-scale equivariant: fitting the standardized
   # values and back-transforming gives the same estimate, with the
   # log-likelihood shifted by the Jacobian of the quantified values.

@@ -87,10 +87,11 @@ quantified value (\code{n_quantified}) there, whether the time was
 \code{modeled}, the fitted \code{mean} and \code{sd} of the modeled value (on the log
 scale with \code{log_x = TRUE}), and \code{assessed}.
 \item \code{mean}: a list with one element per group: the fitted means, named by
-time (\code{NULL} for a group not fitted, all \code{NA} for \code{"not_converged"} or
-\code{"optim_error"}).
+time (\code{NULL} for a group not fitted, the values of a \code{"single_value"}
+group, all \code{NA} for \code{"not_converged"} or \code{"optim_error"}).
 \item \code{sigma}: a list with one element per group: the fitted covariance
-matrix, its rows and columns named by time (as \code{mean}).
+matrix, its rows and columns named by time (as \code{mean}, but all \code{NA}
+for \code{"single_value"}).
 \item \code{values}: a data frame with one row per value of \code{x}, in its order: the
 row of \code{fits} it belongs to (\code{fit}), \code{unit}, \code{time}, \code{x}, \code{lower},
 \code{censored}, \code{y} (the modeled value: \code{x}, its limit when censored, and
@@ -172,6 +173,11 @@ Each group has a \code{status}, one of \link{tobit_status_codes}:
 \item \code{"all_below_lower"}: every value was censored.
 \item \code{"too_few_units"}: fewer than two units, so nothing varies between units.
 \item \code{"too_few_times"}: fewer than two times are modeled.
+\item \code{"single_value"}: at every modeled time, the quantified values are one
+number and no censored value there has its limit below it (as when every
+value is the same).  The likelihood then grows without bound as the
+variances go to zero, so nothing is fitted: the mean at each time is that
+number, and the standard deviations and covariance are \code{NA}.
 \item \code{"converged"}: the model was fitted and \code{stats::optim()} converged.
 \item \code{"not_converged"}: \code{stats::optim()} stopped without converging (raise
 \code{control = list(maxit = )}, or choose a structure with fewer parameters);

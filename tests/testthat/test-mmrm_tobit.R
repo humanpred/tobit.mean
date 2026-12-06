@@ -405,13 +405,73 @@ test_that("a fit with times correlated at one is not assessed, and says why", {
   expect_not_assessed_on_boundary(fit, "correlation of times 1 and 2 is 1")
 })
 
-test_that("all values equal is on the boundary", {
-  skip_on_cran()
+test_that("all values equal are stated as the mean, with no fit and no standard deviation", {
   d <- degenerate_base()
   d$x <- 3
-  expect_warning(fit <- fit_sim(d, covariance="cs"), class="tobit_mean_warning_boundary")
-  expect_true(fit$fits$status %in% c("boundary", "optim_error"))
+  expect_no_warning(fit <- fit_sim(d, covariance="cs"))
+  expect_equal(fit$fits$status, "single_value")
   expect_false(fit$fits$assessed)
+  expect_equal(fit$fits$n_time, 4L)
+  expect_equal(fit$fits$n_value, 80L)
+  expect_equal(fit$fits$loglik, NA_real_)
+  expect_equal(fit$fits$n_parameter, NA_integer_)
+  labels <- c("1", "2", "4", "8")
+  # On the log scale, as log_x = TRUE models log(x)
+  expect_equal(fit$mean[[1]], stats::setNames(rep(log(3), 4), labels))
+  expect_equal(fit$sigma[[1]], matrix(NA_real_, 4, 4, dimnames=list(labels, labels)))
+  expect_equal(fit$times$mean, rep(log(3), 4))
+  expect_equal(fit$times$sd, rep(NA_real_, 4))
+  expect_equal(fit$times$assessed, rep(FALSE, 4))
+  expect_true(all(fit$values$modeled))
+  expect_false(any(outlier_tobit(fit)$assessed))
+  # Every structure, since nothing is fitted
+  for (cv in mmrm_tobit_structures) {
+    expect_equal(fit_sim(d, covariance=cv)$fits$status, "single_value", info=cv)
+  }
+})
+
+test_that("one value at each time is stated as the mean at that time", {
+  d <- degenerate_base()
+  d$x <- c(3, 5, 2, 1)[match(d$time, c(1, 2, 4, 8))]
+  fit <- fit_sim(d, covariance="ar1h")
+  expect_equal(fit$fits$status, "single_value")
+  expect_equal(unname(fit$mean[[1]]), log(c(3, 5, 2, 1)))
+  # A censored value whose limit is at or above its time's value does not
+  # bound the likelihood either.
+  at_limit <- d
+  at_limit$lower[1] <- 3
+  at_limit$x[2] <- 0
+  at_limit$lower[2] <- 4
+  expect_equal(at_limit$time[1:2], c(1, 1))
+  fit <- fit_sim(at_limit, covariance="ar1h")
+  expect_equal(fit$fits$status, "single_value")
+  expect_equal(fit$fits$n_censored, 2L)
+  expect_equal(unname(fit$mean[[1]]), log(c(3, 5, 2, 1)))
+})
+
+test_that("a censored limit below its time's value, or two values at a time, is fitted", {
+  skip_on_cran()
+  # Every quantified value is 3, so the values are standardized with a unit
+  # scale; the value censored below 0.5 bounds the likelihood at its time,
+  # and the other times reach the boundary.
+  d <- degenerate_base()
+  d$x <- 3
+  d$x[1] <- 0
+  expect_warning(fit <- fit_sim(d, covariance="ar1h"), class="tobit_mean_warning_boundary")
+  expect_true(fit$fits$status %in% c("boundary", "optim_error"))
+  expect_equal(fit$fits$n_censored, 1L)
+  # mmrm_tobit_single_value() on its own, at times 1 and 2
+  values <- data.frame(time=c(1, 1, 2, 2, 2), y=c(3, 3, 5, 5, 4), censored=c(FALSE, FALSE, FALSE, FALSE, TRUE))
+  # The censored value at time 2 has its limit 4 below 5.
+  expect_null(mmrm_tobit_single_value(values, 1:5, c(1, 2)))
+  values$y[5] <- 5
+  expect_equal(mmrm_tobit_single_value(values, 1:5, c(1, 2)), c(3, 5))
+  values$y[5] <- 6
+  expect_equal(mmrm_tobit_single_value(values, 1:5, c(1, 2)), c(3, 5))
+  values$censored[5] <- FALSE
+  expect_null(mmrm_tobit_single_value(values, 1:5, c(1, 2)))
+  # Only the modeled rows count.
+  expect_equal(mmrm_tobit_single_value(values, 1:4, c(1, 2)), c(3, 5))
 })
 
 test_that("the boundary is named: a time of no variance given the others, or a correlation of one", {
@@ -518,11 +578,11 @@ test_that("mmrm_tobit() reaches each status it gives, and each is the one its ca
   two$x[two$time == 12] <- 0
   fit <- fit_sim(two, covariance="cs", min_quantified=1)
   expect_equal(fit$fits$status, "too_few_units")
-  # The other codes are reached by the tests of the boundary and of
-  # convergence above.
+  # The other codes are reached by the tests of the boundary, of convergence,
+  # and of values all equal above.
   expect_setequal(
-    c(names(cases), "boundary", "optim_error", "not_converged"),
-    setdiff(tobit_status_codes$status, c("no_values", "uncensored", "all_above_upper", "none_between", "single_value"))
+    c(names(cases), "boundary", "optim_error", "not_converged", "single_value"),
+    setdiff(tobit_status_codes$status, c("no_values", "uncensored", "all_above_upper", "none_between"))
   )
 })
 

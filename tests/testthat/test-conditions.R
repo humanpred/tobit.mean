@@ -99,8 +99,9 @@ condition_cases <-
     ),
     tobit_mean_error_not_mmrm_tobit=quote(outlier_tobit(list())),
     tobit_mean_error_alpha_invalid=quote(outlier_tobit(structure(list(), class="mmrm_tobit"), alpha=2)),
+    # Each unit is the one before it shifted, so the times are correlated at one.
     tobit_mean_warning_boundary=quote(
-      mmrm_tobit(rep(c(1, 2, 3), 4), unit=rep(1:4, each=3), time=rep(1:3, 4), covariance="cs")
+      mmrm_tobit(c(1, 2, 3, 2, 3, 4, 3, 4, 5, 5, 6, 7), unit=rep(1:4, each=3), time=rep(1:3, 4), covariance="cs")
     ),
     tobit_mean_warning_not_converged=quote(
       mmrm_tobit(
