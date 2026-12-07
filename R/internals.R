@@ -12,6 +12,8 @@
 #' @param lower_limit,upper_limit The vector lower and upper limits for censoring
 #' @param mask_lower,mask_between,mask_upper Boolean masks indicating if the
 #'   value is below the lower limit, a point value, or above the upper limit
+#' @param mask_interval A Boolean mask indicating if the value lies in the
+#'   interval from its lower to its upper limit, both finite
 #' @param distribution The distribution to use.  For \code{"t"}, the degrees of
 #'   freedom are \code{length(x)}.
 #' @return The negative log-likelihood as a numeric scalar
@@ -22,7 +24,8 @@
 negLogLik_tobit <- function(param, x,
                             lower_limit, upper_limit,
                             mask_lower, mask_between, mask_upper,
-                            distribution=c("t", "norm")) {
+                            distribution=c("t", "norm"),
+                            mask_interval=rep(FALSE, length(x))) {
   # Input checks
   distribution <- match.arg(distribution)
   internal <- "tobit_mean_error_internal"
@@ -31,11 +34,14 @@ negLogLik_tobit <- function(param, x,
   tobit_check(length(x) == length(mask_lower), internal, detail="length(x) == length(mask_lower) is not TRUE")
   tobit_check(length(x) == length(mask_between), internal, detail="length(x) == length(mask_between) is not TRUE")
   tobit_check(length(x) == length(mask_upper), internal, detail="length(x) == length(mask_upper) is not TRUE")
+  tobit_check(
+    length(x) == length(mask_interval), internal, detail="length(x) == length(mask_interval) is not TRUE"
+  )
 
   l_x <- length(x)
   tobit_check(
-    (sum(mask_lower) + sum(mask_between) + sum(mask_upper)) == l_x,
-    internal, detail="mask_lower, mask_between, and mask_upper may not overlap"
+    (sum(mask_lower) + sum(mask_between) + sum(mask_upper) + sum(mask_interval)) == l_x,
+    internal, detail="mask_lower, mask_between, mask_upper, and mask_interval may not overlap"
   )
   tobit_check(length(param) == 2, internal, detail="param must have exactly 2 values")
   # Parameter extraction
@@ -45,6 +51,11 @@ negLogLik_tobit <- function(param, x,
   xtrans_between <- gamma*x[mask_between] - delta
   xtrans_lower <- gamma*lower_limit[mask_lower] - delta
   xtrans_upper <- gamma*upper_limit[mask_upper] - delta
+  loglik_interval <-
+    tobit_log_prob_interval(
+      gamma*lower_limit[mask_interval] - delta, gamma*upper_limit[mask_interval] - delta,
+      distribution=distribution, df=l_x
+    )
   loglik_i <-
     if (distribution == "norm") {
       c(
@@ -62,7 +73,7 @@ negLogLik_tobit <- function(param, x,
       tobit_abort(internal, detail=paste0("Invalid distribution, please report this as a bug: ", distribution)) # nocov
     }
   # Calculate the negative likelihood so that we can minimize the function
-  return(-sum(loglik_i))
+  return(-sum(loglik_i, loglik_interval))
 }
 
 #' Gradient of negLogLik_tobit()
@@ -77,7 +88,9 @@ negLogLik_tobit <- function(param, x,
 #'   Each term's derivative with respect to \code{z} is the score of the
 #'   density (\code{-z} for the normal, \code{-(df + 1)*z/(df + z^2)} for the
 #'   t) for a value, \code{f(z)/F(z)} for a lower limit, and
-#'   \code{-f(z)/(1 - F(z))} for an upper limit; a value's term also has
+#'   \code{-f(z)/(1 - F(z))} for an upper limit, and \code{f(z)/(F(b) - F(a))}
+#'   at \code{z = b} and \code{-f(z)/(F(b) - F(a))} at \code{z = a} for an
+#'   interval from \code{a} to \code{b}; a value's term also has
 #'   \code{log(gamma)}, adding 1 to its derivative in \code{log(gamma)}.  The
 #'   ratios are computed on the log scale so that they stay finite in the
 #'   tails.
@@ -90,7 +103,8 @@ negLogLik_tobit <- function(param, x,
 gradNegLogLik_tobit <- function(param, x,
                                 lower_limit, upper_limit,
                                 mask_lower, mask_between, mask_upper,
-                                distribution=c("t", "norm")) {
+                                distribution=c("t", "norm"),
+                                mask_interval=rep(FALSE, length(x))) {
   distribution <- match.arg(distribution)
   gamma <- exp(param[1])
   delta <- param[2]
@@ -112,28 +126,117 @@ gradNegLogLik_tobit <- function(param, x,
     dz_upper <-
       -exp(stats::dt(z_upper, df=df, log=TRUE) - stats::pt(z_upper, df=df, lower.tail=FALSE, log.p=TRUE))
   }
+  # An interval from a to b contributes at both of its ends.
+  v_a <- lower_limit[mask_interval]
+  v_b <- upper_limit[mask_interval]
+  z_a <- gamma*v_a - delta
+  z_b <- gamma*v_b - delta
+  log_p <- tobit_log_prob_interval(z_a, z_b, distribution=distribution, df=df)
+  dz_a <- -exp(tobit_log_density(z_a, distribution=distribution, df=df) - log_p)
+  dz_b <- exp(tobit_log_density(z_b, distribution=distribution, df=df) - log_p)
   d_log_gamma <-
     length(v_between) +
-    sum(dz_between*gamma*v_between) + sum(dz_lower*gamma*v_lower) + sum(dz_upper*gamma*v_upper)
-  d_delta <- -(sum(dz_between) + sum(dz_lower) + sum(dz_upper))
+    sum(dz_between*gamma*v_between) + sum(dz_lower*gamma*v_lower) + sum(dz_upper*gamma*v_upper) +
+    sum(dz_a*gamma*v_a) + sum(dz_b*gamma*v_b)
+  d_delta <- -(sum(dz_between) + sum(dz_lower) + sum(dz_upper) + sum(dz_a) + sum(dz_b))
   # Negative, matching negLogLik_tobit()
   -c(d_log_gamma, d_delta)
+}
+
+#' The log-probability of an interval
+#'
+#' \code{log(F(b) - F(a))} for the standard normal or t distribution function
+#' \code{F}, with \code{a < b}.  The difference is taken between lower-tail
+#' probabilities when the interval is mostly below zero and between upper-tail
+#' probabilities when it is mostly above, so that it keeps its precision far
+#' into either tail.
+#'
+#' @param a,b The ends of the intervals, standardized
+#' @param distribution \code{"norm"} or \code{"t"}
+#' @param df The degrees of freedom of the t distribution
+#' @return The log-probabilities, one per interval
+#' @keywords internal
+#' @noRd
+tobit_log_prob_interval <- function(a, b, distribution, df) {
+  above <- a + b > 0
+  log_wide <-
+    ifelse(
+      above,
+      tobit_log_cdf(a, distribution=distribution, df=df, lower.tail=FALSE),
+      tobit_log_cdf(b, distribution=distribution, df=df, lower.tail=TRUE)
+    )
+  log_narrow <-
+    ifelse(
+      above,
+      tobit_log_cdf(b, distribution=distribution, df=df, lower.tail=FALSE),
+      tobit_log_cdf(a, distribution=distribution, df=df, lower.tail=TRUE)
+    )
+  log_wide + tobit_log1mexp(log_narrow - log_wide)
+}
+
+#' The log of the standard normal or t distribution function
+#'
+#' @param z Standardized values
+#' @param lower.tail \code{TRUE} for \code{P(Z <= z)}, \code{FALSE} for
+#'   \code{P(Z > z)}
+#' @inheritParams tobit_log_prob_interval
+#' @return The log-probabilities
+#' @keywords internal
+#' @noRd
+tobit_log_cdf <- function(z, distribution, df, lower.tail) {
+  if (distribution == "norm") {
+    stats::pnorm(z, lower.tail=lower.tail, log.p=TRUE)
+  } else {
+    stats::pt(z, df=df, lower.tail=lower.tail, log.p=TRUE)
+  }
+}
+
+#' The log of the standard normal or t density
+#'
+#' @inheritParams tobit_log_cdf
+#' @return The log-densities
+#' @keywords internal
+#' @noRd
+tobit_log_density <- function(z, distribution, df) {
+  if (distribution == "norm") {
+    stats::dnorm(z, log=TRUE)
+  } else {
+    stats::dt(z, df=df, log=TRUE)
+  }
+}
+
+#' \code{log(1 - exp(x))} for \code{x <= 0}, accurate at both ends
+#'
+#' Maechler M. Accurately Computing log(1 - exp(-|a|)). The Rmpfr package
+#' vignette, 2012.
+#'
+#' @param x A non-positive number
+#' @return \code{log(1 - exp(x))}
+#' @keywords internal
+#' @noRd
+tobit_log1mexp <- function(x) {
+  ifelse(x > -log(2), log(-expm1(x)), log1p(-exp(x)))
 }
 
 #' Check inputs x, lower, upper, and na.rm for the mean_tobit set of functions
 #'
 #' @inheritParams mean_tobit
-#' @return A list with names of 'x', 'lower', and 'upper'.  If the result will
+#' @return A list with names of 'x', 'lower', 'upper', and 'interval'.  If the result will
 #'   be NA (due to all \code{NA} values or some \code{NA} values and
 #'   \code{na.rm=FALSE}, then 'x' has class \code{mean_tobit} and can be
 #'   considered the final result.  Otherwise, \code{NA} values have been removed
 #'   from \code{x} and \code{lower} and \code{upper} are the same length as
 #'   \code{x} with the correct elements removed based on the \code{NA} status of
-#'   \code{x}.
+#'   \code{x}.  The value of \code{x} for an interval is ignored, so it is
+#'   never \code{NA}: it is zero.
 #' @family mean_tobit Input Checks
 #' @keywords internal
 #' @noRd
-mean_tobit_check_x_lower_upper <- function(x, lower, upper, na.rm) {
+mean_tobit_check_x_lower_upper <- function(x, lower, upper, na.rm, interval=FALSE) {
+  tobit_check(is.logical(interval) && !anyNA(interval), "tobit_mean_error_interval_not_logical")
+  tobit_check(length(interval) %in% c(1, length(x)), "tobit_mean_error_interval_length")
+  interval <- rep_len(interval, length(x))
+  x[interval] <- 0
   x_clean <- mean_tobit_check_values(x=x, na.rm=na.rm)
   if (inherits(x_clean, what="mean_tobit")) {
     return(list(x=x_clean))
@@ -157,7 +260,9 @@ mean_tobit_check_x_lower_upper <- function(x, lower, upper, na.rm) {
   } else {
     upper <- rep(upper, length(x_clean))
   }
-  list(x=x_clean, lower=lower, upper=upper)
+  interval <- interval[!mask_na]
+  tobit_check(!any(interval & is.infinite(lower) & is.infinite(upper)), "tobit_mean_error_interval_unbounded")
+  list(x=x_clean, lower=lower, upper=upper, interval=interval)
 }
 
 #' Check the values of x and na.rm for the mean_tobit set of functions
@@ -189,10 +294,52 @@ mean_tobit_check_values <- function(x, na.rm) {
   ret
 }
 
+#' Whether the likelihood rises without limit at one quantified value
+#'
+#' When the quantified values are all equal and every censored range and
+#' interval includes that value, the likelihood rises without limit as the
+#' scale shrinks to zero there, so it has no maximum.  A censored range is
+#' taken as closed: at its limit its probability tends to one half, which does
+#' not stop the rise.
+#'
+#' @param x The values
+#' @param lower,upper The limits (the same length as \code{x})
+#' @inheritParams negLogLik_tobit
+#' @return \code{TRUE} or \code{FALSE}
+#' @keywords internal
+#' @noRd
+tobit_single_value <- function(x, lower, upper, mask_lower, mask_upper, mask_interval) {
+  v <- x[!(mask_lower | mask_upper | mask_interval)]
+  all(v == v[1]) &&
+    all(v[1] <= lower[mask_lower]) &&
+    all(v[1] >= upper[mask_upper]) &&
+    all(lower[mask_interval] <= v[1] & v[1] <= upper[mask_interval])
+}
+
+#' Whether one value lies within every interval and censored range
+#'
+#' With no quantified value, the likelihood is a product of probabilities, at
+#' most one.  When one value lies within every interval and censored range,
+#' the product tends to its supremum as the scale shrinks to zero there, so it
+#' has no maximum.  When no value does and some interval is bounded, the
+#' likelihood tends to zero at every edge of the parameter space, so it has a
+#' maximum.
+#'
+#' @inheritParams tobit_single_value
+#' @return \code{TRUE} or \code{FALSE}
+#' @keywords internal
+#' @noRd
+tobit_ranges_overlap <- function(lower, upper, mask_lower, mask_upper, mask_interval) {
+  left <- c(-Inf, upper[mask_upper], lower[mask_interval])
+  right <- c(Inf, lower[mask_lower], upper[mask_interval])
+  max(left) <= min(right)
+}
+
 #' Location and scale used to standardize data before the tobit optimization
 #'
-#' Censored values are replaced by their censoring limit, and the mean and
-#' standard deviation of the result are the location and scale.  The tobit
+#' Censored values are replaced by their censoring limit, and intervals by
+#' their midpoints, and the mean and standard deviation of the result are the
+#' location and scale.  The tobit
 #' likelihood is location-scale equivariant, so fitting \code{(x - center)/scale}
 #' and back-transforming gives the same estimate while keeping the optimizer's
 #' parameters near \code{c(0, 0)}.
@@ -202,10 +349,11 @@ mean_tobit_check_values <- function(x, na.rm) {
 #' @return A list with elements \code{center} and \code{scale}
 #' @keywords internal
 #' @noRd
-tobit_standardization <- function(x, lower, upper, mask_lower, mask_upper) {
+tobit_standardization <- function(x, lower, upper, mask_lower, mask_upper, mask_interval=rep(FALSE, length(x))) {
   x_start <- x
   x_start[mask_lower] <- lower[mask_lower]
   x_start[mask_upper] <- upper[mask_upper]
+  x_start[mask_interval] <- (lower[mask_interval] + upper[mask_interval])/2
   scale <- stats::sd(x_start)
   if (!(scale > 0)) {
     # All values equal after replacing censored values with their limits; any

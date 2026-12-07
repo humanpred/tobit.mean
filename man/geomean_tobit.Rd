@@ -4,7 +4,7 @@
 \alias{geomean_tobit}
 \title{Calculate the censored geometric mean}
 \usage{
-geomean_tobit(x, lower = 0, upper = Inf, na.rm = TRUE, ...)
+geomean_tobit(x, lower = 0, upper = Inf, na.rm = TRUE, interval = FALSE, ...)
 }
 \arguments{
 \item{x}{A numeric vector}
@@ -13,6 +13,12 @@ geomean_tobit(x, lower = 0, upper = Inf, na.rm = TRUE, ...)
 
 \item{na.rm}{A logical value indicating whether \code{NA} values should be
 stripped from \code{x} before the computation proceeds.}
+
+\item{interval}{Is the value known only to lie between \code{lower} and
+\code{upper} (interval-censored)?  One logical value, or one per value of
+\code{x}.  The value of \code{x} is ignored where \code{interval} is
+\code{TRUE}, and may be \code{NA}; \code{include_equal} does not apply.
+An interval with an infinite end is censored at its finite end.}
 
 \item{...}{
   Arguments passed on to \code{\link{mean_tobit}}

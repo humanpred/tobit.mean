@@ -26,6 +26,7 @@ test_that("mean_tobit() reaches every status code, and each is the one its case 
       all_above_upper=function() mean_tobit(1:3, upper=1),
       all_below_lower=function() mean_tobit(1:3, lower=3),
       none_between=function() mean_tobit(c(1, 10), lower=1, upper=10),
+      intervals_overlap=function() mean_tobit(c(NA, NA), lower=8, upper=16, interval=TRUE),
       single_value=function() mean_tobit(c(1, 1, 1), lower=c(1, 0, 0)),
       converged=function() mean_tobit(1:10, lower=5, distribution="norm"),
       not_converged=function() mean_tobit(1:10, lower=5, distribution="norm", control=list(maxit=1)),

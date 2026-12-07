@@ -152,6 +152,141 @@ test_that("mean_tobit degenerate censoring patterns", {
   )
 })
 
+test_that("mean_tobit with intervals matches survreg", {
+  # Titers known only to lie between dilutions
+  expect_tobit(
+    mean_tobit(rep(NA, 5), lower=c(2, 4, 4, 8, 16), upper=c(4, 8, 8, 16, 32), interval=TRUE, distribution="norm"),
+    mu=9.148304456, sd=5.820842275, message=msg_converged
+  )
+  # Quantified values, one censored below 1, one above 9, and intervals from 1
+  # to 3 and from 4 to 7
+  x <- c(2, 3.5, 5, 6, 0.5, 10, NA, NA)
+  lower <- c(rep(-Inf, 4), 1, -Inf, 1, 4)
+  upper <- c(rep(Inf, 5), 9, 3, 7)
+  interval <- c(rep(FALSE, 6), TRUE, TRUE)
+  expect_tobit(
+    mean_tobit(x, lower=lower, upper=upper, interval=interval, distribution="norm"),
+    mu=4.213413783, sd=3.206287433, message=msg_converged
+  )
+  expect_tobit(
+    mean_tobit(x, lower=lower, upper=upper, interval=interval, distribution="t"),
+    mu=4.081252916, sd=3.342908009, message=msg_converged
+  )
+  # sd_tobit() passes interval on.
+  expect_equal(
+    as.numeric(sd_tobit(x, lower=lower, upper=upper, interval=interval, distribution="norm")),
+    3.206287433, tolerance=tol_mle
+  )
+})
+
+test_that("the value of an interval is ignored, even when it is NA", {
+  lower <- c(-Inf, -Inf, 1, 4)
+  upper <- c(Inf, Inf, 3, 7)
+  interval <- c(FALSE, FALSE, TRUE, TRUE)
+  reference <- mean_tobit(c(2, 5, NA, NA), lower=lower, upper=upper, interval=interval, distribution="norm")
+  expect_equal(attr(reference, "status"), "converged")
+  expect_identical(
+    mean_tobit(c(2, 5, -100, Inf), lower=lower, upper=upper, interval=interval, distribution="norm"),
+    reference
+  )
+  # Not dropped, and not a missing value when na.rm is FALSE
+  expect_identical(
+    mean_tobit(c(2, 5, NA, NA), lower=lower, upper=upper, interval=interval, distribution="norm", na.rm=FALSE),
+    reference
+  )
+  # A missing value that is not an interval is still dropped.
+  expect_identical(
+    mean_tobit(
+      c(2, 5, NA, NA, NA), lower=c(lower, 0), upper=c(upper, 1), interval=c(interval, FALSE), distribution="norm"
+    ),
+    reference
+  )
+  # include_equal does not apply to an interval.
+  expect_identical(
+    mean_tobit(c(2, 5, 1, 7), lower=lower, upper=upper, interval=interval, distribution="norm", include_equal=FALSE),
+    reference
+  )
+})
+
+test_that("an interval with an infinite end is censored at its finite end", {
+  x <- c(2, 3, 5, 6)
+  expect_identical(
+    mean_tobit(c(x, NA), lower=c(rep(-Inf, 4), -Inf), upper=c(rep(Inf, 4), 2.5), interval=c(rep(FALSE, 4), TRUE),
+               distribution="norm"),
+    mean_tobit(c(x, 1), lower=c(rep(-Inf, 4), 2.5), distribution="norm")
+  )
+  expect_identical(
+    mean_tobit(c(x, NA), lower=c(rep(-Inf, 4), 5.5), upper=Inf, interval=c(rep(FALSE, 4), TRUE),
+               distribution="norm"),
+    mean_tobit(c(x, 7), upper=c(rep(Inf, 4), 5.5), distribution="norm")
+  )
+  # Every value open below is all censored below.
+  expect_equal(
+    attr(mean_tobit(c(NA, NA), lower=-Inf, upper=c(2, 3), interval=TRUE), "status"),
+    "all_below_lower"
+  )
+})
+
+test_that("intervals with a common value, and a single value, have no estimate to fit", {
+  # Identical titers
+  expect_equal(
+    mean_tobit(rep(NA, 3), lower=8, upper=16, interval=TRUE),
+    as_mean_tobit(NA_real_, NA_real_, "one value lies within every interval and censored range", "intervals_overlap")
+  )
+  # Intervals touching at 2, and an interval inside a range censored below 5
+  expect_equal(
+    attr(mean_tobit(c(NA, NA), lower=c(1, 2), upper=c(2, 3), interval=TRUE), "status"),
+    "intervals_overlap"
+  )
+  expect_equal(
+    attr(mean_tobit(c(NA, 0), lower=c(1, 5), upper=c(3, Inf), interval=c(TRUE, FALSE)), "status"),
+    "intervals_overlap"
+  )
+  # Apart, they are fitted.
+  expect_equal(
+    attr(mean_tobit(c(NA, NA), lower=c(1, 2.5), upper=c(2, 3), interval=TRUE, distribution="norm"), "status"),
+    "converged"
+  )
+  # Only ranges open at one end, censored below and above, are none_between,
+  # as without intervals.
+  expect_equal(
+    attr(mean_tobit(c(NA, NA), lower=c(-Inf, 5), upper=c(2, Inf), interval=TRUE), "status"),
+    "none_between"
+  )
+  # Quantified values all 5, with an interval and a censored range including
+  # 5, are 5; an interval that excludes 5 is fitted.
+  expect_equal(
+    mean_tobit(c(5, 5, NA, 0), lower=c(-Inf, -Inf, 4, 6), upper=c(Inf, Inf, 6, Inf), interval=c(FALSE, FALSE, TRUE, FALSE)),
+    as_mean_tobit(5, NA_real_, "single unique value", "single_value")
+  )
+  expect_equal(
+    attr(
+      mean_tobit(c(5, 5, NA), lower=c(-Inf, -Inf, 6), upper=c(Inf, Inf, 7), interval=c(FALSE, FALSE, TRUE),
+                 distribution="norm"),
+      "status"
+    ),
+    "converged"
+  )
+})
+
+test_that("a single value is the mean when every censored range includes it, whatever the censored values", {
+  # The value censored below 6 is recorded as 3, but its range includes 5.
+  expect_equal(
+    mean_tobit(c(5, 5, 3), lower=c(-Inf, -Inf, 6), distribution="norm"),
+    as_mean_tobit(5, NA_real_, "single unique value", "single_value")
+  )
+  # Censored below 4, which excludes 5, it is fitted.
+  expect_equal(
+    attr(mean_tobit(c(5, 5, 3), lower=c(-Inf, -Inf, 4), distribution="norm"), "status"),
+    "converged"
+  )
+  # Censored above 4, which includes 5
+  expect_equal(
+    mean_tobit(c(5, 5, 9), upper=c(Inf, Inf, 4), distribution="norm"),
+    as_mean_tobit(5, NA_real_, "single unique value", "single_value")
+  )
+})
+
 test_that("mean_tobit reports failed convergence", {
   result <- mean_tobit(1:10, lower=5, distribution="norm", control=list(maxit=1))
   expect_s3_class(result, "mean_tobit")
@@ -243,6 +378,18 @@ test_that("mean_tobit converges where a finite-difference gradient stopped in th
     mean_tobit(x, lower=1.4, distribution="t"),
     mu=1.6141966098, sd=3.1309731662, message=msg_converged
   )
+})
+
+test_that("geomean_tobit with intervals matches survreg on the log scale", {
+  # Quantified 3 and 5, intervals from 1 to 2 and from 2 to 4, and one from 0
+  # to 1, which on the log scale is censored below 0.
+  result <-
+    geomean_tobit(
+      c(3, 5, NA, NA, NA), lower=c(0, 0, 1, 2, 0), upper=c(Inf, Inf, 2, 4, 1),
+      interval=c(FALSE, FALSE, TRUE, TRUE, TRUE), distribution="norm"
+    )
+  expect_s3_class(result, "geomean_tobit")
+  expect_tobit(result, mu=exp(0.7484385835), sd=0.7035874667, message=msg_converged)
 })
 
 test_that("geomean_tobit with zeros below a positive lower limit", {

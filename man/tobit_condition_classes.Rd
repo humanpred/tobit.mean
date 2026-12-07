@@ -45,6 +45,9 @@ new class name.
 \item{\code{tobit_mean_error_upper_missing}}{error: The upper limit has a missing value. ("upper may not have missing values")}
 \item{\code{tobit_mean_error_upper_length}}{error: The upper limit is neither one value nor one per value. ("upper must be a scalar or the same length as x")}
 \item{\code{tobit_mean_error_limits_not_ordered}}{error: A lower limit is not below its upper limit. ("each lower must be less than upper")}
+\item{\code{tobit_mean_error_interval_not_logical}}{error: The interval argument is not logical, or has a missing value. ("'interval' must be TRUE or FALSE, with no missing values")}
+\item{\code{tobit_mean_error_interval_length}}{error: The interval argument is neither one value nor one per value. ("'interval' must be a scalar or the same length as x")}
+\item{\code{tobit_mean_error_interval_unbounded}}{error: An interval runs from -Inf to Inf, which says nothing about its value. ("an interval must have at least one finite limit")}
 \item{\code{tobit_mean_error_x_not_finite}}{error: A value that is not censored, or a limit a censored value takes, is not finite. ("'x' must be finite unless it is censored at a finite limit")}
 \item{\code{tobit_mean_error_geomean_nonpositive}}{error: geomean_tobit() has a value and its lower limit both at or below zero. ("'x' and 'lower' cannot both be <= 0 at the same time")}
 \item{\code{tobit_mean_error_geomean_upper_nonpositive}}{error: geomean_tobit() has an upper limit at or below zero. ("some 'upper' values were at or below zero")}

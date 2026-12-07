@@ -25,6 +25,11 @@ reported standard deviation is that of the fitted t distribution
 fewer values.}
     \item{\code{na.rm}}{A logical value indicating whether \code{NA} values should be
 stripped from \code{x} before the computation proceeds.}
+    \item{\code{interval}}{Is the value known only to lie between \code{lower} and
+\code{upper} (interval-censored)?  One logical value, or one per value of
+\code{x}.  The value of \code{x} is ignored where \code{interval} is
+\code{TRUE}, and may be \code{NA}; \code{include_equal} does not apply.
+An interval with an infinite end is censored at its finite end.}
   }}
 }
 \value{
