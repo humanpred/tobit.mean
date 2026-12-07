@@ -992,6 +992,9 @@ test_that("without mvtnorm, the model is refused with the command to install it"
 
 test_that("an mvtnorm older than the one required counts as missing", {
   expect_true(mmrm_tobit_has_mvtnorm())
+  # mvtnorm is loaded by now, which is the case the version must still be
+  # checked in.
+  expect_true(isNamespaceLoaded("mvtnorm"))
   local_mocked_bindings(mmrm_tobit_mvtnorm_version="99.0")
   expect_false(mmrm_tobit_has_mvtnorm())
 })

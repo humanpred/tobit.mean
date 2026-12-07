@@ -345,7 +345,10 @@ mmrm_tobit_require_mvtnorm <- function() {
 #' @keywords internal
 #' @noRd
 mmrm_tobit_has_mvtnorm <- function() {
-  requireNamespace("mvtnorm", quietly=TRUE, versionCheck=list(op=">=", version=mmrm_tobit_mvtnorm_version))
+  # The version is compared here: before R 4.6, requireNamespace() ignores
+  # versionCheck when the namespace is already loaded.
+  requireNamespace("mvtnorm", quietly=TRUE) &&
+    numeric_version(getNamespaceVersion("mvtnorm")) >= mmrm_tobit_mvtnorm_version
 }
 
 #' The oldest mvtnorm that mmrm_tobit() and outlier_tobit() use: from it,
