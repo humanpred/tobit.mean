@@ -743,9 +743,14 @@ mmrm_tobit_cs_eta <- function(rho, n_time) {
 
 #' Starting values of the parameters
 #'
-#' At each time, the mean and standard deviation of the standardized values
-#' with every censored value placed one unit beyond its limit (below a lower
-#' limit, above an upper one), and a correlation of one half.
+#' At each time, the mean and standard deviation of the censored normal fit to
+#' that time's values alone (\code{mean_tobit()}, a concave problem with one
+#' maximum), and a correlation of zero: the maximum of the likelihood with the
+#' times independent, from which the optimizer can only improve.  A structure
+#' with one variance starts from the mean of the variances.  A time whose
+#' censored fit gives no finite estimate falls back to the mean and standard
+#' deviation of its values with every censored value placed one unit beyond
+#' its limit.
 #'
 #' @param units The units, from \code{mmrm_tobit_units()}, on the standardized
 #'   scale
@@ -759,25 +764,53 @@ mmrm_tobit_start <- function(units, n_time, covariance) {
   y <- unlist(lapply(X=units, FUN="[[", "y"))
   cens <- unlist(lapply(X=units, FUN="[[", "cens"))
   sign <- unlist(lapply(X=units, FUN="[[", "sign"))
-  z <- ifelse(cens, y - sign, y)
-  k <- factor(k, levels=seq_len(n_time))
-  mu <- as.numeric(tapply(X=z, INDEX=k, FUN=mean))
-  sd <- as.numeric(tapply(X=z, INDEX=k, FUN=stats::sd))
-  sd <- pmax(ifelse(is.na(sd), 0.5, sd), 0.1)
+  by_time <- split(seq_along(y), factor(k, levels=seq_len(n_time)))
+  est <- vapply(X=by_time, FUN=mmrm_tobit_start_time, FUN.VALUE=numeric(2), y=y, cens=cens, sign=sign)
+  mu <- unname(est[1, ])
+  sd <- unname(est[2, ])
   cov <-
     switch(
       covariance,
       unstructured={
-        l <- t(chol(outer(sd, sd)*ifelse(diag(n_time) == 1, 1, 0.5)))
-        diag(l) <- log(diag(l))
+        l <- diag(log(sd), n_time)
         l[lower.tri(l, diag=TRUE)]
       },
-      ar1=c(log(mean(sd)), atanh(0.5)),
-      ar1h=c(log(sd), atanh(0.5)),
-      cs=c(log(mean(sd)), mmrm_tobit_cs_eta(0.5, n_time)),
-      csh=c(log(sd), mmrm_tobit_cs_eta(0.5, n_time))
+      ar1=c(log(sqrt(mean(sd^2))), 0),
+      ar1h=c(log(sd), 0),
+      cs=c(log(sqrt(mean(sd^2))), mmrm_tobit_cs_eta(0, n_time)),
+      csh=c(log(sd), mmrm_tobit_cs_eta(0, n_time))
     )
   c(mu, cov)
+}
+
+#' The starting mean and standard deviation of one time
+#'
+#' @param i The positions of the time's values in \code{y}
+#' @param y,cens,sign The standardized values, whether each is censored, and
+#'   its side (1 below a lower limit, -1 above an upper one), as in a unit
+#' @return The mean and the standard deviation
+#' @keywords internal
+#' @noRd
+mmrm_tobit_start_time <- function(i, y, cens, sign) {
+  y <- y[i]
+  cens <- cens[i]
+  sign <- sign[i]
+  fit <-
+    mean_tobit(
+      y, lower=ifelse(cens & sign > 0, y, -Inf), upper=ifelse(cens & sign < 0, y, Inf), distribution="norm"
+    )
+  mu <- as.numeric(fit)
+  sd <- attr(fit, "sd")
+  if (identical(attr(fit, "status"), "uncensored")) {
+    # The maximum likelihood estimate, with divisor n
+    sd <- sd*sqrt((length(y) - 1)/length(y))
+  }
+  if (is.finite(mu) && isTRUE(sd > 0)) {
+    return(c(mu, sd))
+  }
+  z <- ifelse(cens, y - sign, y)
+  sd <- if (length(z) > 1) stats::sd(z) else NA_real_
+  c(mean(z), max(if (is.na(sd)) 0.5 else sd, 0.1))
 }
 
 # The likelihood ####

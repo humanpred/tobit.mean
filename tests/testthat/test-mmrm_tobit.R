@@ -323,6 +323,79 @@ test_that("a richer structure never fits worse than one nested in it", {
   )
 })
 
+# Starting values ####
+
+test_that("each time starts from its own censored fit, with the times independent", {
+  # Three times: censored below at time 1, above at time 2, and both at time
+  # 3, where every value is censored, so its fit gives nothing and the values
+  # placed one unit beyond their limits are the start.
+  units <- list(
+    unit_of(c(0.2, 1.1, -0.5), c(TRUE, FALSE, TRUE), above=c(FALSE, FALSE, FALSE)),
+    unit_of(c(0.9, 1.5, 0.7), c(FALSE, TRUE, TRUE), above=c(FALSE, TRUE, TRUE)),
+    unit_of(c(1.4, 0.6, -0.4), c(FALSE, FALSE, TRUE), above=c(FALSE, FALSE, FALSE)),
+    unit_of(c(-0.3, 1.5, 0.9), c(FALSE, TRUE, TRUE), above=c(FALSE, TRUE, TRUE)),
+    unit_of(c(0.5, 0.2), c(FALSE, FALSE), k=1:2)
+  )
+  at_1 <- mean_tobit(c(0.2, 0.9, 1.4, -0.3, 0.5), lower=c(0.2, -Inf, -Inf, -Inf, -Inf), distribution="norm")
+  at_2 <- mean_tobit(c(1.1, 1.5, 0.6, 1.5, 0.2), upper=c(Inf, 1.5, Inf, 1.5, Inf), distribution="norm")
+  expect_equal(attr(at_1, "status"), "converged")
+  expect_equal(attr(at_2, "status"), "converged")
+  # One unit beyond the limits
+  z_3 <- c(-1.5, 1.7, -1.4, 1.9)
+  mu <- c(as.numeric(at_1), as.numeric(at_2), mean(z_3))
+  sd <- c(attr(at_1, "sd"), attr(at_2, "sd"), stats::sd(z_3))
+  expect_equal(
+    mmrm_tobit_start(units, 3, "unstructured"),
+    c(mu, log(sd[1]), 0, 0, log(sd[2]), 0, log(sd[3]))
+  )
+  expect_equal(mmrm_tobit_start(units, 3, "ar1h"), c(mu, log(sd), 0))
+  expect_equal(mmrm_tobit_start(units, 3, "ar1"), c(mu, log(sqrt(mean(sd^2))), 0))
+  expect_equal(mmrm_tobit_start(units, 3, "csh"), c(mu, log(sd), mmrm_tobit_cs_eta(0, 3)))
+  expect_equal(mmrm_tobit_start(units, 3, "cs"), c(mu, log(sqrt(mean(sd^2))), mmrm_tobit_cs_eta(0, 3)))
+  expect_equal(mmrm_tobit_cs_correlation(mmrm_tobit_cs_eta(0, 3), 3), 0)
+})
+
+test_that("a time's start is the maximum likelihood estimate, or a positive fallback", {
+  # Nothing censored: the mean and the standard deviation with divisor n
+  y <- c(0.3, 1.2, -0.4, 0.8)
+  expect_equal(
+    mmrm_tobit_start_time(1:4, y, rep(FALSE, 4), rep(1, 4)),
+    c(mean(y), sqrt(mean((y - mean(y))^2)))
+  )
+  # All values equal: no fit, so the fallback's floor of 0.1
+  expect_equal(mmrm_tobit_start_time(1:3, rep(2, 3), rep(FALSE, 3), rep(1, 3)), c(2, 0.1))
+  # One value: no standard deviation, so the fallback's 0.5
+  expect_equal(mmrm_tobit_start_time(1, 2, FALSE, 1), c(2, 0.5))
+  # A censored fit that does not converge
+  local_mocked_bindings(
+    mean_tobit=function(...) as_mean_tobit(mu=NA_real_, sd=NA_real_, status="not_converged")
+  )
+  # The censored value is placed one unit below its limit.
+  z <- c(-1, 1, 2)
+  expect_equal(mmrm_tobit_start_time(1:3, c(0, 1, 2), c(TRUE, FALSE, FALSE), c(1, 1, 1)), c(mean(z), stats::sd(z)))
+})
+
+test_that("the fit is at least as likely as the times fitted independently", {
+  skip_on_cran()
+  d <- sim_data(n=30, lower=0.5)
+  censored <- d$x < 0.5
+  y <- ifelse(censored, log(0.5), log(d$x))
+  independent <- 0
+  for (tm in sim_times) {
+    at <- d$time == tm
+    est <- mean_tobit(y[at], lower=ifelse(censored[at], log(0.5), -Inf), distribution="norm")
+    independent <- independent +
+      sum(stats::dnorm(y[at & !censored], est, attr(est, "sd"), log=TRUE)) +
+      sum(stats::pnorm(log(0.5), est, attr(est, "sd"), log.p=TRUE)*censored[at])
+  }
+  for (cv in c("unstructured", "ar1h", "csh")) {
+    fit <- fit_sim(d, covariance=cv)
+    expect_equal(fit$fits$status, "converged", info=cv)
+    expect_true(all(fit$times$modeled), info=cv)
+    expect_gt(fit$fits$loglik, independent)
+  }
+})
+
 # Recovering known parameters ####
 
 test_that("the model recovers the parameters that generated censored data", {
