@@ -48,12 +48,31 @@ new class name.
 \item{\code{tobit_mean_error_x_not_finite}}{error: A value that is not censored, or a limit a censored value takes, is not finite. ("'x' must be finite unless it is censored at a finite limit")}
 \item{\code{tobit_mean_error_geomean_nonpositive}}{error: geomean_tobit() has a value and its lower limit both at or below zero. ("'x' and 'lower' cannot both be <= 0 at the same time")}
 \item{\code{tobit_mean_error_geomean_upper_nonpositive}}{error: geomean_tobit() has an upper limit at or below zero. ("some 'upper' values were at or below zero")}
+\item{\code{tobit_mean_error_x_not_numeric}}{error: The values given to mmrm_tobit() are not numeric. ("'x' must be numeric")}
+\item{\code{tobit_mean_error_no_values}}{error: No values were given to mmrm_tobit(). ("'x' must have at least one value")}
+\item{\code{tobit_mean_error_keys_invalid}}{error: A unit, time, or grouping given to mmrm_tobit() is not a vector of one element per value. ("'unit', 'time', and each grouping must be atomic vectors the same length as 'x'")}
+\item{\code{tobit_mean_error_unit_missing}}{error: A unit given to mmrm_tobit() is missing. ("'unit' may not have missing values")}
+\item{\code{tobit_mean_error_time_missing}}{error: A time given to mmrm_tobit() is missing. ("'time' may not have missing values")}
+\item{\code{tobit_mean_error_group_missing}}{error: A grouping value given to mmrm_tobit() is missing. ("'group' may not have missing values")}
+\item{\code{tobit_mean_error_group_name_reserved}}{error: A grouping given to mmrm_tobit() has the name of another column of its results. ("a grouping may not have the name of a column of the results: 'status', 'covariance', 'n_unit', 'n_time', 'n_value', 'n_censored', 'n_parameter', 'loglik', 'convergence', 'n_evaluation', 'message', 'boundary', 'assessed', 'fit', 'time', 'n_quantified', 'modeled', 'mean', 'sd', 'unit', 'x', 'censored', 'above_upper', 'reference', 'p_value', 'p_adjusted', 'flagged'")}
+\item{\code{tobit_mean_error_flag_invalid}}{error: A logical argument of mmrm_tobit() is not a single TRUE or FALSE. ("'log_x', 'include_equal', and 'na.rm' must each be TRUE or FALSE")}
+\item{\code{tobit_mean_error_min_quantified_invalid}}{error: The number of quantified values a time of mmrm_tobit() needs is not a positive whole number. ("'min_quantified' must be a single whole number of at least 1")}
+\item{\code{tobit_mean_error_min_fraction_invalid}}{error: The fraction of quantified values a time of mmrm_tobit() needs is not a number from 0 to 1. ("'min_fraction' must be a single number from 0 to 1")}
+\item{\code{tobit_mean_error_control_invalid}}{error: The control of stats::optim() given to mmrm_tobit() has another entry or an invalid value. ("'control' must be a named list of at most 'maxit' (a whole number of at least 1), 'reltol' (a number above zero), and 'abstol' (a number)")}
+\item{\code{tobit_mean_error_log_nonpositive}}{error: mmrm_tobit() with log_x = TRUE has a quantified value, or the limit of a censored value, at or below zero. ("with log_x = TRUE, every value that is not censored, and the limit of every value that is, must be above zero")}
+\item{\code{tobit_mean_error_duplicate_time}}{error: mmrm_tobit() has two values that are not NA for one unit at one time in one group. ("a unit may have only one value at each time of a group")}
+\item{\code{tobit_mean_error_unidentifiable}}{error: mmrm_tobit() was asked for an unstructured covariance that the data of a group cannot identify. ("an unstructured covariance cannot be identified for some groups: it needs more units than modeled times, and every pair of modeled times observed together in at least three units; choose covariance = "ar1h" or "csh" (or "ar1" or "cs"), or model fewer times with 'min_quantified' and 'min_fraction'")}
+\item{\code{tobit_mean_error_mvtnorm_missing}}{error: mmrm_tobit() or outlier_tobit() was called without mvtnorm 1.5-0 or later installed. ("the mvtnorm package, version 1.5-0 or later, is required; install it with install.packages("mvtnorm")")}
+\item{\code{tobit_mean_error_not_mmrm_tobit}}{error: Something other than a result of mmrm_tobit() was given to outlier_tobit(). ("'object' must be the result of mmrm_tobit()")}
+\item{\code{tobit_mean_error_alpha_invalid}}{error: The level given to outlier_tobit() is not a number from 0 to 1. ("'alpha' must be a single number from 0 to 1")}
 \item{\code{tobit_mean_error_internal}}{error: A check inside the package failed; its message names the check. Please report it as a bug.}
 \item{\code{tobit_mean_warning_sd_ignored}}{warning: A standard deviation was given to the conversion of a result, which keeps its own. ("'sd' is ignored for object conversion (sd is taken from the object)")}
 \item{\code{tobit_mean_warning_message_ignored}}{warning: A message was given to the conversion of a result, which keeps its own. ("'message' is ignored for object conversion (message is taken from the object)")}
 \item{\code{tobit_mean_warning_status_ignored}}{warning: A status was given to the conversion of a result, which keeps its own. ("'status' is ignored for object conversion (status is taken from the object)")}
 \item{\code{tobit_mean_warning_x_negative}}{warning: geomean_tobit() set values below zero to zero. ("some 'x' values were below zero, setting to zero")}
 \item{\code{tobit_mean_warning_lower_negative}}{warning: geomean_tobit() set lower limits below zero to zero. ("some 'lower' values were below zero, setting to zero")}
+\item{\code{tobit_mean_warning_boundary}}{warning: mmrm_tobit() has a group with status "boundary" or "optim_error". ("the fitted covariance of some groups is on the boundary of its parameter space, or the optimizer failed numerically on the way there; their values are not assessed (see the 'boundary' column of 'fits')")}
+\item{\code{tobit_mean_warning_not_converged}}{warning: mmrm_tobit() has a group with status "not_converged". ("the fit of some groups did not converge; their values are not assessed (raise 'control = list(maxit = )', or choose a covariance structure with fewer parameters)")}
 }
 }
 

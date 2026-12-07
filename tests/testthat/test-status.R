@@ -31,8 +31,9 @@ test_that("mean_tobit() reaches every status code, and each is the one its case 
       not_converged=function() mean_tobit(1:10, lower=5, distribution="norm", control=list(maxit=1)),
       optim_error=function() mean_tobit(1:10, lower=5, distribution="norm", gr=function(...) stop("no gradient"))
     )
-  # A new code fails here until a case reaches it.
-  expect_setequal(names(cases), tobit_status_codes$status)
+  # A new code fails here until a case reaches it; the codes that only
+  # mmrm_tobit() gives are reached in test-mmrm_tobit.R.
+  expect_setequal(c(names(cases), "boundary", "too_few_units", "too_few_times"), tobit_status_codes$status)
   for (code in names(cases)) {
     result <- cases[[code]]()
     expect_s3_class(result, "mean_tobit")

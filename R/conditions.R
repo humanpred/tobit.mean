@@ -1,3 +1,20 @@
+#' Names a grouping of mmrm_tobit() may not have: the other columns of its
+#' results and of those of outlier_tobit()
+#'
+#' Defined here, before the table of condition classes, because the message of
+#' tobit_mean_error_group_name_reserved lists them.
+#' @keywords internal
+#' @noRd
+mmrm_tobit_reserved_names <- c(
+  # fits
+  "status", "covariance", "n_unit", "n_time", "n_value", "n_censored", "n_parameter", "loglik", "convergence",
+  "n_evaluation", "message", "boundary", "assessed",
+  # times
+  "fit", "time", "n_quantified", "modeled", "mean", "sd",
+  # outlier_tobit()
+  "unit", "x", "censored", "above_upper", "reference", "p_value", "p_adjusted", "flagged"
+)
+
 #' Classes of the errors and warnings of the censored statistics
 #'
 #' Every error and warning the package raises has a class from this table,
@@ -107,6 +124,95 @@ tobit_condition_classes <-
       meaning="geomean_tobit() has an upper limit at or below zero."
     ),
     data.frame(
+      class="tobit_mean_error_x_not_numeric", type="error", message="'x' must be numeric",
+      meaning="The values given to mmrm_tobit() are not numeric."
+    ),
+    data.frame(
+      class="tobit_mean_error_no_values", type="error", message="'x' must have at least one value",
+      meaning="No values were given to mmrm_tobit()."
+    ),
+    data.frame(
+      class="tobit_mean_error_keys_invalid", type="error",
+      message="'unit', 'time', and each grouping must be atomic vectors the same length as 'x'",
+      meaning="A unit, time, or grouping given to mmrm_tobit() is not a vector of one element per value."
+    ),
+    data.frame(
+      class="tobit_mean_error_unit_missing", type="error", message="'unit' may not have missing values",
+      meaning="A unit given to mmrm_tobit() is missing."
+    ),
+    data.frame(
+      class="tobit_mean_error_time_missing", type="error", message="'time' may not have missing values",
+      meaning="A time given to mmrm_tobit() is missing."
+    ),
+    data.frame(
+      class="tobit_mean_error_group_missing", type="error", message="'group' may not have missing values",
+      meaning="A grouping value given to mmrm_tobit() is missing."
+    ),
+    data.frame(
+      class="tobit_mean_error_group_name_reserved", type="error",
+      message=paste(
+        "a grouping may not have the name of a column of the results:",
+        paste0("'", mmrm_tobit_reserved_names, "'", collapse=", ")
+      ),
+      meaning="A grouping given to mmrm_tobit() has the name of another column of its results."
+    ),
+    data.frame(
+      class="tobit_mean_error_flag_invalid", type="error",
+      message="'log_x', 'include_equal', and 'na.rm' must each be TRUE or FALSE",
+      meaning="A logical argument of mmrm_tobit() is not a single TRUE or FALSE."
+    ),
+    data.frame(
+      class="tobit_mean_error_min_quantified_invalid", type="error",
+      message="'min_quantified' must be a single whole number of at least 1",
+      meaning="The number of quantified values a time of mmrm_tobit() needs is not a positive whole number."
+    ),
+    data.frame(
+      class="tobit_mean_error_min_fraction_invalid", type="error",
+      message="'min_fraction' must be a single number from 0 to 1",
+      meaning="The fraction of quantified values a time of mmrm_tobit() needs is not a number from 0 to 1."
+    ),
+    data.frame(
+      class="tobit_mean_error_control_invalid", type="error",
+      message=paste(
+        "'control' must be a named list of at most 'maxit' (a whole number of at least 1),",
+        "'reltol' (a number above zero), and 'abstol' (a number)"
+      ),
+      meaning="The control of stats::optim() given to mmrm_tobit() has another entry or an invalid value."
+    ),
+    data.frame(
+      class="tobit_mean_error_log_nonpositive", type="error",
+      message="with log_x = TRUE, every value that is not censored, and the limit of every value that is, must be above zero",
+      meaning="mmrm_tobit() with log_x = TRUE has a quantified value, or the limit of a censored value, at or below zero."
+    ),
+    data.frame(
+      class="tobit_mean_error_duplicate_time", type="error",
+      message="a unit may have only one value at each time of a group",
+      meaning="mmrm_tobit() has two values that are not NA for one unit at one time in one group."
+    ),
+    data.frame(
+      class="tobit_mean_error_unidentifiable", type="error",
+      message=paste(
+        "an unstructured covariance cannot be identified for some groups:",
+        "it needs more units than modeled times, and every pair of modeled times observed together in at least",
+        "three units; choose covariance = \"ar1h\" or \"csh\" (or \"ar1\" or \"cs\"),",
+        "or model fewer times with 'min_quantified' and 'min_fraction'"
+      ),
+      meaning="mmrm_tobit() was asked for an unstructured covariance that the data of a group cannot identify."
+    ),
+    data.frame(
+      class="tobit_mean_error_mvtnorm_missing", type="error",
+      message="the mvtnorm package, version 1.5-0 or later, is required; install it with install.packages(\"mvtnorm\")",
+      meaning="mmrm_tobit() or outlier_tobit() was called without mvtnorm 1.5-0 or later installed."
+    ),
+    data.frame(
+      class="tobit_mean_error_not_mmrm_tobit", type="error", message="'object' must be the result of mmrm_tobit()",
+      meaning="Something other than a result of mmrm_tobit() was given to outlier_tobit()."
+    ),
+    data.frame(
+      class="tobit_mean_error_alpha_invalid", type="error", message="'alpha' must be a single number from 0 to 1",
+      meaning="The level given to outlier_tobit() is not a number from 0 to 1."
+    ),
+    data.frame(
       class="tobit_mean_error_internal", type="error", message=NA_character_,
       meaning="A check inside the package failed; its message names the check. Please report it as a bug."
     ),
@@ -134,6 +240,22 @@ tobit_condition_classes <-
       class="tobit_mean_warning_lower_negative", type="warning",
       message="some 'lower' values were below zero, setting to zero",
       meaning="geomean_tobit() set lower limits below zero to zero."
+    ),
+    data.frame(
+      class="tobit_mean_warning_boundary", type="warning",
+      message=paste(
+        "the fitted covariance of some groups is on the boundary of its parameter space, or the optimizer failed",
+        "numerically on the way there; their values are not assessed (see the 'boundary' column of 'fits')"
+      ),
+      meaning="mmrm_tobit() has a group with status \"boundary\" or \"optim_error\"."
+    ),
+    data.frame(
+      class="tobit_mean_warning_not_converged", type="warning",
+      message=paste(
+        "the fit of some groups did not converge; their values are not assessed",
+        "(raise 'control = list(maxit = )', or choose a covariance structure with fewer parameters)"
+      ),
+      meaning="mmrm_tobit() has a group with status \"not_converged\"."
     )
   )
 

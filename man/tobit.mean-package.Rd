@@ -6,7 +6,7 @@
 \alias{tobit.mean-package}
 \title{tobit.mean: Calculate Descriptive Statistics of Censored Vectors}
 \description{
-Calculate descriptive statistics of left- and right-censored numeric vectors: the arithmetic mean, geometric mean, standard deviation, and percent coefficient of variation. Censoring is accounted for by maximum likelihood estimation with the Tobit model (Tobin (1958) \doi{10.2307/1907382}), using the convex reparameterization of the likelihood described by Olsen (1978) \doi{10.2307/1911445}, rather than by ignoring or substituting censored values.
+Calculate descriptive statistics of left- and right-censored numeric vectors: the arithmetic mean, geometric mean, standard deviation, and percent coefficient of variation. Censoring is accounted for by maximum likelihood estimation with the Tobit model (Tobin (1958) \doi{10.2307/1907382}), using the convex reparameterization of the likelihood described by Olsen (1978) \doi{10.2307/1911445}, rather than by ignoring or substituting censored values. A censored mixed model for repeated measures, with a mean at every time and a choice of covariance structures, is fitted by exact maximum likelihood, and each value can be judged against the rest of its unit under the fitted model.
 }
 \seealso{
 Useful links:

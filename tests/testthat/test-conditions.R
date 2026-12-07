@@ -45,53 +45,114 @@ tobit_condition_of <- function(expr, class) {
   acc$found
 }
 
-test_that("every class is raised through the real code path, with its message", {
-  converged <- as_mean_tobit(1, 2, "foo", "converged")
-  cases <-
-    list(
-      tobit_mean_error_mu_not_scalar=quote(as_mean_tobit(1:2, 2, "foo")),
-      tobit_mean_error_sd_not_scalar=quote(as_mean_tobit(2, 1:2, "foo")),
-      tobit_mean_error_mu_not_numeric=quote(as_mean_tobit("A", 2, "foo")),
-      tobit_mean_error_sd_not_numeric=quote(as_mean_tobit(2, "A", "foo")),
-      tobit_mean_error_sd_without_mu=quote(as_mean_tobit(NA, 2, "foo")),
-      tobit_mean_error_status_invalid=quote(as_mean_tobit(1, 2, "foo", "unknown")),
-      tobit_mean_error_convert_not_na=quote(as_geomean_tobit(as_mean_tobit(1, 2, "foo"))),
-      tobit_mean_error_x_is_mean_tobit=quote(mean_tobit(as_mean_tobit(1, 1))),
-      tobit_mean_error_lower_not_numeric=quote(mean_tobit(1:3, lower="A")),
-      tobit_mean_error_lower_missing=quote(mean_tobit(1:3, lower=NA_real_)),
-      tobit_mean_error_lower_length=quote(mean_tobit(1:3, lower=1:2)),
-      tobit_mean_error_upper_not_numeric=quote(mean_tobit(1:3, upper="A")),
-      tobit_mean_error_upper_missing=quote(mean_tobit(1:3, upper=NA_real_)),
-      tobit_mean_error_upper_length=quote(mean_tobit(1:3, upper=1:2)),
-      tobit_mean_error_limits_not_ordered=quote(mean_tobit(1:3, lower=2, upper=2)),
-      tobit_mean_error_x_not_finite=quote(mean_tobit(c(1, Inf, 3), lower=0)),
-      tobit_mean_error_geomean_nonpositive=quote(geomean_tobit(c(0, 1, 2), lower=0)),
-      tobit_mean_error_geomean_upper_nonpositive=quote(geomean_tobit(c(1, 2), lower=-1, upper=0)),
-      tobit_mean_error_internal=quote(negLogLik_tobit(c(0, 0), x=1:3, lower_limit=1:2, upper_limit=1:3,
-                                                      mask_lower=rep(FALSE, 3), mask_between=rep(TRUE, 3),
-                                                      mask_upper=rep(FALSE, 3), distribution="norm")),
-      tobit_mean_warning_sd_ignored=quote(as_sd_tobit(converged, sd=1)),
-      tobit_mean_warning_message_ignored=quote(as_sd_tobit(converged, message="bar")),
-      tobit_mean_warning_status_ignored=quote(as_sd_tobit(converged, status="uncensored")),
-      tobit_mean_warning_x_negative=quote(geomean_tobit(c(-1, 2, 3), lower=0.5)),
-      tobit_mean_warning_lower_negative=quote(geomean_tobit(c(1, 2, 3), lower=c(-1, 0.5, 0.5)))
+condition_converged <- as_mean_tobit(1, 2, "foo", "converged")
+
+# One case per class: the smallest call that raises it through the real code
+# path.
+condition_cases <-
+  list(
+    tobit_mean_error_mu_not_scalar=quote(as_mean_tobit(1:2, 2, "foo")),
+    tobit_mean_error_sd_not_scalar=quote(as_mean_tobit(2, 1:2, "foo")),
+    tobit_mean_error_mu_not_numeric=quote(as_mean_tobit("A", 2, "foo")),
+    tobit_mean_error_sd_not_numeric=quote(as_mean_tobit(2, "A", "foo")),
+    tobit_mean_error_sd_without_mu=quote(as_mean_tobit(NA, 2, "foo")),
+    tobit_mean_error_status_invalid=quote(as_mean_tobit(1, 2, "foo", "unknown")),
+    tobit_mean_error_convert_not_na=quote(as_geomean_tobit(as_mean_tobit(1, 2, "foo"))),
+    tobit_mean_error_x_is_mean_tobit=quote(mean_tobit(as_mean_tobit(1, 1))),
+    tobit_mean_error_lower_not_numeric=quote(mean_tobit(1:3, lower="A")),
+    tobit_mean_error_lower_missing=quote(mean_tobit(1:3, lower=NA_real_)),
+    tobit_mean_error_lower_length=quote(mean_tobit(1:3, lower=1:2)),
+    tobit_mean_error_upper_not_numeric=quote(mean_tobit(1:3, upper="A")),
+    tobit_mean_error_upper_missing=quote(mean_tobit(1:3, upper=NA_real_)),
+    tobit_mean_error_upper_length=quote(mean_tobit(1:3, upper=1:2)),
+    tobit_mean_error_limits_not_ordered=quote(mean_tobit(1:3, lower=2, upper=2)),
+    tobit_mean_error_x_not_finite=quote(mean_tobit(c(1, Inf, 3), lower=0)),
+    tobit_mean_error_geomean_nonpositive=quote(geomean_tobit(c(0, 1, 2), lower=0)),
+    tobit_mean_error_geomean_upper_nonpositive=quote(geomean_tobit(c(1, 2), lower=-1, upper=0)),
+    tobit_mean_error_internal=quote(negLogLik_tobit(c(0, 0), x=1:3, lower_limit=1:2, upper_limit=1:3,
+                                                    mask_lower=rep(FALSE, 3), mask_between=rep(TRUE, 3),
+                                                    mask_upper=rep(FALSE, 3), distribution="norm")),
+    tobit_mean_warning_sd_ignored=quote(as_sd_tobit(condition_converged, sd=1)),
+    tobit_mean_warning_message_ignored=quote(as_sd_tobit(condition_converged, message="bar")),
+    tobit_mean_warning_status_ignored=quote(as_sd_tobit(condition_converged, status="uncensored")),
+    tobit_mean_warning_x_negative=quote(geomean_tobit(c(-1, 2, 3), lower=0.5)),
+    tobit_mean_warning_lower_negative=quote(geomean_tobit(c(1, 2, 3), lower=c(-1, 0.5, 0.5))),
+    tobit_mean_error_x_not_numeric=quote(mmrm_tobit("1", unit=1, time=1)),
+    tobit_mean_error_no_values=quote(mmrm_tobit(numeric(0), unit=numeric(0), time=numeric(0))),
+    tobit_mean_error_keys_invalid=quote(mmrm_tobit(1:2, unit=1, time=1:2)),
+    tobit_mean_error_unit_missing=quote(mmrm_tobit(1:2, unit=c(1, NA), time=1:2)),
+    tobit_mean_error_time_missing=quote(mmrm_tobit(1:2, unit=1:2, time=c(1, NA))),
+    tobit_mean_error_group_missing=quote(mmrm_tobit(1:2, unit=1:2, time=1:2, group=c(1, NA))),
+    tobit_mean_error_group_name_reserved=quote(mmrm_tobit(1:2, unit=1:2, time=1:2, group=list(status=1:2))),
+    tobit_mean_error_flag_invalid=quote(mmrm_tobit(1:2, unit=1:2, time=1:2, log_x=NA)),
+    tobit_mean_error_min_quantified_invalid=quote(mmrm_tobit(1:2, unit=1:2, time=1:2, min_quantified=0)),
+    tobit_mean_error_min_fraction_invalid=quote(mmrm_tobit(1:2, unit=1:2, time=1:2, min_fraction=2)),
+    tobit_mean_error_control_invalid=quote(mmrm_tobit(1:2, unit=1:2, time=1:2, control=list(1))),
+    tobit_mean_error_log_nonpositive=quote(mmrm_tobit(c(0, 1), unit=1:2, time=1:2, log_x=TRUE)),
+    tobit_mean_error_duplicate_time=quote(mmrm_tobit(1:2, unit=c(1, 1), time=c(1, 1))),
+    tobit_mean_error_unidentifiable=quote(mmrm_tobit(1:4, unit=c(1, 1, 2, 2), time=c(1, 2, 1, 2), min_quantified=1)),
+    tobit_mean_error_mvtnorm_missing=quote(
+      testthat::with_mocked_bindings(
+        mmrm_tobit(1:6, unit=rep(1:3, 2), time=rep(1:2, each=3), covariance="cs"),
+        mmrm_tobit_has_mvtnorm=function() FALSE
+      )
+    ),
+    tobit_mean_error_not_mmrm_tobit=quote(outlier_tobit(list())),
+    tobit_mean_error_alpha_invalid=quote(outlier_tobit(structure(list(), class="mmrm_tobit"), alpha=2)),
+    # Each unit is the one before it shifted, so the times are correlated at one.
+    tobit_mean_warning_boundary=quote(
+      mmrm_tobit(c(1, 2, 3, 2, 3, 4, 3, 4, 5, 5, 6, 7), unit=rep(1:4, each=3), time=rep(1:3, 4), covariance="cs")
+    ),
+    tobit_mean_warning_not_converged=quote(
+      mmrm_tobit(
+        c(1, 2, 3, 2, 2, 5, 3, 1, 4, 1, 3, 3), unit=rep(1:4, each=3), time=rep(1:3, 4),
+        covariance="cs", control=list(maxit=1)
+      )
     )
+  )
+
+# The cases that fit a model, and so need mvtnorm
+condition_cases_fit <- c("tobit_mean_warning_boundary", "tobit_mean_warning_not_converged")
+
+# The condition raised by a case has its class, the parent classes, and the
+# message of tobit_condition_classes.
+expect_condition_case <- function(class) {
+  cond <- tobit_condition_of(eval(condition_cases[[class]]), class)
+  type <- tobit_condition_classes$type[tobit_condition_classes$class == class]
+  simple <- if (type == "error") "simpleError" else "simpleWarning"
+  expect_equal(class(cond), c(class, paste0("tobit_mean_", type), simple, type, "condition"), info=class)
+  message <- tobit_condition_classes$message[tobit_condition_classes$class == class]
+  if (!is.na(message)) {
+    expect_identical(conditionMessage(cond), message, info=class)
+  }
+}
+
+test_that("every class is raised through the real code path, with its message", {
   # A new class fails here until a case raises it.
-  expect_setequal(names(cases), tobit_condition_classes$class)
-  for (class in names(cases)) {
-    cond <- tobit_condition_of(eval(cases[[class]]), class)
-    type <- tobit_condition_classes$type[tobit_condition_classes$class == class]
-    simple <- if (type == "error") "simpleError" else "simpleWarning"
-    expect_equal(class(cond), c(class, paste0("tobit_mean_", type), simple, type, "condition"), info=class)
-    message <- tobit_condition_classes$message[tobit_condition_classes$class == class]
-    if (!is.na(message)) {
-      expect_identical(conditionMessage(cond), message, info=class)
-    }
+  expect_setequal(names(condition_cases), tobit_condition_classes$class)
+  for (class in setdiff(names(condition_cases), condition_cases_fit)) {
+    expect_condition_case(class)
   }
   expect_identical(
-    conditionMessage(tobit_condition_of(eval(cases$tobit_mean_error_internal), "tobit_mean_error_internal")),
+    conditionMessage(tobit_condition_of(eval(condition_cases$tobit_mean_error_internal), "tobit_mean_error_internal")),
     "length(x) == length(lower_limit) is not TRUE"
   )
+})
+
+test_that("the warnings of a fit are raised through the real code path, with their messages", {
+  skip_if_not_installed("mvtnorm")
+  for (class in condition_cases_fit) {
+    expect_condition_case(class)
+  }
+})
+
+test_that("without mvtnorm, every error of an input is still the one for that input", {
+  local_mocked_bindings(mmrm_tobit_has_mvtnorm=function() FALSE)
+  for (class in setdiff(names(condition_cases), condition_cases_fit)) {
+    expect_condition_case(class)
+  }
+  # A group that is not fitted needs no mvtnorm either.
+  expect_equal(mmrm_tobit(1:2, unit=c(1, 1), time=1:2)$fits$status, "too_few_units")
 })
 
 test_that("code that caught the errors and warnings, or matched their messages, keeps working", {

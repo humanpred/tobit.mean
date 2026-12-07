@@ -12,9 +12,10 @@ tobit_status_codes
 }
 \description{
 The \code{"status"} attribute of the results of \code{mean_tobit()},
-\code{geomean_tobit()}, and \code{sd_tobit()} is one of these codes.  It
-says how the result was reached, so a caller can act on it without reading
-the \code{"message"} attribute, whose text may change.
+\code{geomean_tobit()}, and \code{sd_tobit()}, and the \code{status}
+column of the \code{fits} of \code{mmrm_tobit()}, are among these codes.
+A status says how the result was reached, so a caller can act on it without
+reading the \code{"message"} attribute, whose text may change.
 }
 \details{
 Arithmetic on a result keeps its attributes, as it kept \code{"sd"} and
@@ -31,10 +32,13 @@ describes the fit that gave \code{m}, not the new value.
 \item{\code{"all_above_upper"}}{Every value was censored at the upper limit; the mean is NA.}
 \item{\code{"all_below_lower"}}{Every value was censored at the lower limit; the mean is NA.}
 \item{\code{"none_between"}}{Every value was censored, some at the lower limit and some at the upper; the mean is NA.}
-\item{\code{"single_value"}}{Some values were censored and all values were equal; the mean is that value and the standard deviation is NA.}
+\item{\code{"single_value"}}{All values were equal, so the likelihood has no maximum (in mean_tobit(), some were censored; in mmrm_tobit(), at each modeled time, with no censored value's limit below it); the mean is that value and the standard deviation is NA.}
 \item{\code{"converged"}}{The censored model was fit and stats::optim() converged.}
 \item{\code{"not_converged"}}{stats::optim() did not converge; the mean is NA.}
 \item{\code{"optim_error"}}{stats::optim() stopped with an error; the mean is NA.}
+\item{\code{"boundary"}}{The fitted covariance of mmrm_tobit() is on the boundary of its parameter space; the values of the group are not assessed.}
+\item{\code{"too_few_units"}}{The group of mmrm_tobit() has fewer than two units with values at the modeled times; it is not fitted.}
+\item{\code{"too_few_times"}}{The group of mmrm_tobit() has fewer than two modeled times; it is not fitted.}
 }
 }
 
