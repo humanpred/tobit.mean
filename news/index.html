@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tobit.mean</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -33,7 +33,7 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.1.0.9000" id="tobitmean-0109000">tobit.mean 0.1.0.9000<a class="anchor" aria-label="anchor" href="#tobitmean-0109000"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.2.0" id="tobitmean-020">tobit.mean 0.2.0<a class="anchor" aria-label="anchor" href="#tobitmean-020"></a></h2>
 <ul><li>
 <code><a href="../reference/mean_tobit.html">mean_tobit()</a></code>, <code><a href="../reference/geomean_tobit.html">geomean_tobit()</a></code>, and <code><a href="../reference/sd_tobit.html">sd_tobit()</a></code> take an <code>interval</code> argument (<code>FALSE</code> by default; one value or one per value): where it is <code>TRUE</code>, the value is known only to lie between <code>lower</code> and <code>upper</code>, and <code>x</code> is ignored there, even when it is <code>NA</code>. When no value is quantified and one value lies within every interval and censored range, the likelihood has no maximum and the result is <code>NA</code> with the new status <code>"intervals_overlap"</code>. New error classes: <code>tobit_mean_error_interval_not_logical</code>, <code>tobit_mean_error_interval_length</code>, and <code>tobit_mean_error_interval_unbounded</code>.</li>
 <li>When the quantified values are all equal and every censored value’s range includes that value, <code><a href="../reference/mean_tobit.html">mean_tobit()</a></code> gives that value with the status <code>"single_value"</code>. It compared the censored values as recorded, so <code>mean_tobit(c(5, 5, 3), lower = c(-Inf, -Inf, 6))</code>, where the value censored below 6 is recorded as 3, ran the optimizer toward a standard deviation of zero and returned <code>"not_converged"</code>.</li>

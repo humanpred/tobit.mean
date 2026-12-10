@@ -1,6 +1,6 @@
 # Changelog
 
-## tobit.mean 0.1.0.9000
+## tobit.mean 0.2.0
 
 - [`mean_tobit()`](https://humanpred.github.io/tobit.mean/reference/mean_tobit.md),
   [`geomean_tobit()`](https://humanpred.github.io/tobit.mean/reference/geomean_tobit.md),
