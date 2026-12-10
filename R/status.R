@@ -48,10 +48,17 @@ tobit_status_codes <-
       meaning="Every value was censored, some at the lower limit and some at the upper; the mean is NA."
     ),
     data.frame(
+      status="intervals_overlap",
+      meaning=paste(
+        "No value was quantified, some were intervals, and one value lies within every interval and censored",
+        "range, so the likelihood has no maximum; the mean is NA."
+      )
+    ),
+    data.frame(
       status="single_value",
       meaning=paste(
-        "Some values were censored and all values were equal; the mean is that value and the standard",
-        "deviation is NA."
+        "Some values were censored, the quantified values were all equal, and every censored range and",
+        "interval includes that value; the mean is that value and the standard deviation is NA."
       )
     ),
     data.frame(

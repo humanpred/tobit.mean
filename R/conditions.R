@@ -92,6 +92,21 @@ tobit_condition_classes <-
       meaning="A lower limit is not below its upper limit."
     ),
     data.frame(
+      class="tobit_mean_error_interval_not_logical", type="error",
+      message="'interval' must be TRUE or FALSE, with no missing values",
+      meaning="The interval argument is not logical, or has a missing value."
+    ),
+    data.frame(
+      class="tobit_mean_error_interval_length", type="error",
+      message="'interval' must be a scalar or the same length as x",
+      meaning="The interval argument is neither one value nor one per value."
+    ),
+    data.frame(
+      class="tobit_mean_error_interval_unbounded", type="error",
+      message="an interval must have at least one finite limit",
+      meaning="An interval runs from -Inf to Inf, which says nothing about its value."
+    ),
+    data.frame(
       class="tobit_mean_error_x_not_finite", type="error",
       message="'x' must be finite unless it is censored at a finite limit",
       meaning="A value that is not censored, or a limit a censored value takes, is not finite."

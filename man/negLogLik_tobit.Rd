@@ -13,7 +13,8 @@ negLogLik_tobit(
   mask_lower,
   mask_between,
   mask_upper,
-  distribution = c("t", "norm")
+  distribution = c("t", "norm"),
+  mask_interval = rep(FALSE, length(x))
 )
 }
 \arguments{
@@ -28,6 +29,9 @@ value is below the lower limit, a point value, or above the upper limit}
 
 \item{distribution}{The distribution to use.  For \code{"t"}, the degrees of
 freedom are \code{length(x)}.}
+
+\item{mask_interval}{A Boolean mask indicating if the value lies in the
+interval from its lower to its upper limit, both finite}
 }
 \value{
 The negative log-likelihood as a numeric scalar

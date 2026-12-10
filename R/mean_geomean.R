@@ -15,15 +15,26 @@
 #'   fewer values.
 #' @param na.rm A logical value indicating whether \code{NA} values should be
 #'   stripped from \code{x} before the computation proceeds.
+#' @param interval Is the value known only to lie between \code{lower} and
+#'   \code{upper} (interval-censored)?  One logical value, or one per value of
+#'   \code{x}.  The value of \code{x} is ignored where \code{interval} is
+#'   \code{TRUE}, and may be \code{NA}; \code{include_equal} does not apply.
+#'   An interval with an infinite end is censored at its finite end.
 #' @inheritDotParams stats::optim -par -fn -gr -method -lower -upper
 #' @details When no values are censored, the ordinary \code{mean()} and
 #'   \code{sd()} are returned.  When there are no uncensored values, the mean
-#'   cannot be estimated and \code{NA} is returned.  When all values are equal
-#'   (and some, but not all, are censored), the mean is that value and the
-#'   standard deviation is \code{NA}.
+#'   cannot be estimated and \code{NA} is returned, unless some are intervals
+#'   and no value lies within every interval and censored range.  When the
+#'   uncensored values are all equal, and every censored range and interval
+#'   includes that value, the likelihood has no maximum: the mean is that value
+#'   and the standard deviation is \code{NA}.
 #'
 #'   Values of \code{x} must be finite unless they are censored at a finite
 #'   limit (for example, \code{-Inf} with \code{lower = 0}).
+#'
+#'   With the normal distribution, the log-likelihood of an interval, like that
+#'   of a censored value, is concave in the parameters of Olsen (1978), so the
+#'   estimate is unique.
 #' @return A 'mean_tobit' object which is a number with attributes for the
 #'   standard deviation (sd), convergence information in the "message"
 #'   attribute, and how the result was reached in the "status" attribute, one
@@ -39,19 +50,25 @@
 #' # Values at or below 2 are censored (for example, below a limit of
 #' # quantification)
 #' mean_tobit(c(2, 2, 3, 5, 6, 8), lower = 2, distribution = "norm")
+#' # Titers known only to lie between two dilutions
+#' mean_tobit(
+#'   rep(NA, 5), lower = c(2, 4, 4, 8, 16), upper = c(4, 8, 8, 16, 32),
+#'   interval = TRUE, distribution = "norm"
+#' )
 #' @export
 mean_tobit <- function(x,
                        lower=-Inf, upper=Inf,
                        include_equal=TRUE, include_equal_lower=include_equal, include_equal_upper=include_equal,
                        distribution=c("t", "norm"),
-                       na.rm=TRUE, ...) {
+                       na.rm=TRUE, interval=FALSE, ...) {
   distribution <- match.arg(distribution)
   x_lower_and_upper <-
     mean_tobit_check_x_lower_upper(
       x=x,
       lower=lower,
       upper=upper,
-      na.rm=na.rm
+      na.rm=na.rm,
+      interval=interval
     )
   x <- x_lower_and_upper$x
   if (inherits(x, what="mean_tobit")) {
@@ -60,21 +77,34 @@ mean_tobit <- function(x,
   }
   lower <- x_lower_and_upper$lower
   upper <- x_lower_and_upper$upper
+  interval <- x_lower_and_upper$interval
+  # An interval with an infinite end is censored at its finite end.
+  open_below <- interval & is.infinite(lower)
+  open_above <- interval & is.infinite(upper)
+  lower[open_below] <- upper[open_below]
+  upper[open_above] <- lower[open_above]
+  mask_interval <- interval & !open_below & !open_above
   mask_upper <-
-    if (include_equal_upper) {
-      x >= upper
-    } else {
-      x > upper
-    }
+    open_above |
+    !interval & (
+      if (include_equal_upper) {
+        x >= upper
+      } else {
+        x > upper
+      }
+    )
   mask_lower <-
-    if (include_equal_lower) {
-      x <= lower
-    } else {
-      x < lower
-    }
+    open_below |
+    !interval & (
+      if (include_equal_lower) {
+        x <= lower
+      } else {
+        x < lower
+      }
+    )
   # A value can satisfy both masks only if lower >= upper, which is refused
   # above, so every value is in exactly one mask.
-  mask_between <- !(mask_upper | mask_lower)
+  mask_between <- !(mask_upper | mask_lower | mask_interval)
   tobit_check(
     all(is.finite(x[mask_between])) &&
       all(is.finite(lower[mask_lower])) &&
@@ -91,13 +121,23 @@ mean_tobit <- function(x,
     ret <- as_mean_tobit(mu=NA_real_, sd=NA_real_, message="all values above upper", status="all_above_upper")
   } else if (all(mask_lower)) {
     ret <- as_mean_tobit(mu=NA_real_, sd=NA_real_, message="all values below lower", status="all_below_lower")
-  } else if (!any(mask_between)) {
+  } else if (!any(mask_between) && !any(mask_interval)) {
     ret <-
       as_mean_tobit(mu=NA_real_, sd=NA_real_, message="no values between lower and upper", status="none_between")
-  } else if (all(x == x[1])) {
-    ret <- as_mean_tobit(mu=x[1], sd=NA_real_, message="single unique value", status="single_value")
+  } else if (!any(mask_between) && tobit_ranges_overlap(lower, upper, mask_lower, mask_upper, mask_interval)) {
+    ret <-
+      as_mean_tobit(
+        mu=NA_real_, sd=NA_real_, message="one value lies within every interval and censored range",
+        status="intervals_overlap"
+      )
+  } else if (any(mask_between) && tobit_single_value(x, lower, upper, mask_lower, mask_upper, mask_interval)) {
+    ret <-
+      as_mean_tobit(mu=x[mask_between][1], sd=NA_real_, message="single unique value", status="single_value")
   } else {
-    std <- tobit_standardization(x=x, lower=lower, upper=upper, mask_lower=mask_lower, mask_upper=mask_upper)
+    std <-
+      tobit_standardization(
+        x=x, lower=lower, upper=upper, mask_lower=mask_lower, mask_upper=mask_upper, mask_interval=mask_interval
+      )
     ret_prep <-
       tryCatch(
         stats::optim(
@@ -112,6 +152,7 @@ mean_tobit <- function(x,
           mask_between=mask_between,
           mask_upper=mask_upper,
           distribution=distribution,
+          mask_interval=mask_interval,
           ...
         ),
         error=tobit_optim_error
@@ -185,13 +226,14 @@ sd_tobit <- function(...) {
 #' @examples
 #' geomean_tobit(c(2, 2, 3, 5, 6, 8), lower = 2, distribution = "norm")
 #' @export
-geomean_tobit <- function(x, lower=0, upper=Inf, na.rm=TRUE, ...) {
+geomean_tobit <- function(x, lower=0, upper=Inf, na.rm=TRUE, interval=FALSE, ...) {
   x_lower_and_upper <-
     mean_tobit_check_x_lower_upper(
       x=x,
       lower=lower,
       upper=upper,
-      na.rm=na.rm
+      na.rm=na.rm,
+      interval=interval
     )
   x <- x_lower_and_upper$x
   if (inherits(x, what="mean_tobit")) {
@@ -200,6 +242,9 @@ geomean_tobit <- function(x, lower=0, upper=Inf, na.rm=TRUE, ...) {
   }
   lower <- x_lower_and_upper$lower
   upper <- x_lower_and_upper$upper
+  interval <- x_lower_and_upper$interval
+  # The value of an interval is ignored; one keeps it out of the checks of x.
+  x[interval] <- 1
   mask_lower_x_problem <- x <= 0 & lower <= 0
   if (any(mask_lower_x_problem)) {
     tobit_abort("tobit_mean_error_geomean_nonpositive")
@@ -217,7 +262,7 @@ geomean_tobit <- function(x, lower=0, upper=Inf, na.rm=TRUE, ...) {
   if (any(upper <= 0)) {
     tobit_abort("tobit_mean_error_geomean_upper_nonpositive")
   }
-  ret_prep <- mean_tobit(x=log(x), lower=log(lower), upper=log(upper), na.rm=na.rm, ...)
+  ret_prep <- mean_tobit(x=log(x), lower=log(lower), upper=log(upper), na.rm=na.rm, interval=interval, ...)
   as_geomean_tobit(
     mu=exp(as.numeric(ret_prep)),
     sd=attr(ret_prep, "sd", exact=TRUE),

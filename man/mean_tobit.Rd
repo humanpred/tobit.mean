@@ -13,6 +13,7 @@ mean_tobit(
   include_equal_upper = include_equal,
   distribution = c("t", "norm"),
   na.rm = TRUE,
+  interval = FALSE,
   ...
 )
 }
@@ -37,6 +38,12 @@ fewer values.}
 \item{na.rm}{A logical value indicating whether \code{NA} values should be
 stripped from \code{x} before the computation proceeds.}
 
+\item{interval}{Is the value known only to lie between \code{lower} and
+\code{upper} (interval-censored)?  One logical value, or one per value of
+\code{x}.  The value of \code{x} is ignored where \code{interval} is
+\code{TRUE}, and may be \code{NA}; \code{include_equal} does not apply.
+An interval with an infinite end is censored at its finite end.}
+
 \item{...}{
   Arguments passed on to \code{\link[stats:optim]{stats::optim}}
   \describe{
@@ -57,17 +64,28 @@ Calculate a censored mean
 \details{
 When no values are censored, the ordinary \code{mean()} and
 \code{sd()} are returned.  When there are no uncensored values, the mean
-cannot be estimated and \code{NA} is returned.  When all values are equal
-(and some, but not all, are censored), the mean is that value and the
-standard deviation is \code{NA}.
+cannot be estimated and \code{NA} is returned, unless some are intervals
+and no value lies within every interval and censored range.  When the
+uncensored values are all equal, and every censored range and interval
+includes that value, the likelihood has no maximum: the mean is that value
+and the standard deviation is \code{NA}.
 
 Values of \code{x} must be finite unless they are censored at a finite
 limit (for example, \code{-Inf} with \code{lower = 0}).
+
+With the normal distribution, the log-likelihood of an interval, like that
+of a censored value, is concave in the parameters of Olsen (1978), so the
+estimate is unique.
 }
 \examples{
 # Values at or below 2 are censored (for example, below a limit of
 # quantification)
 mean_tobit(c(2, 2, 3, 5, 6, 8), lower = 2, distribution = "norm")
+# Titers known only to lie between two dilutions
+mean_tobit(
+  rep(NA, 5), lower = c(2, 4, 4, 8, 16), upper = c(4, 8, 8, 16, 32),
+  interval = TRUE, distribution = "norm"
+)
 }
 \references{
 Tobin J. Estimation of Relationships for Limited Dependent
