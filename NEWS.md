@@ -1,4 +1,4 @@
-# tobit.mean 0.1.0.9000
+# tobit.mean 0.2.0
 
 * `mean_tobit()`, `geomean_tobit()`, and `sd_tobit()` take an `interval`
   argument (`FALSE` by default; one value or one per value): where it is
