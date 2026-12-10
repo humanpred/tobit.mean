@@ -71,7 +71,7 @@ Other Censored Descriptive Statistics:
 geomean_tobit(c(2, 2, 3, 5, 6, 8), lower = 2, distribution = "norm")
 #> [1] 3.235746
 #> attr(,"sd")
-#> [1] 0.7585052
+#> [1] 0.758505
 #> attr(,"message")
 #> [1] "Successful convergence.  message from stats::optim(): CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH"
 #> attr(,"status")

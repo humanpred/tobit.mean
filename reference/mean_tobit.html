@@ -87,30 +87,7 @@ stripped from <code>x</code> before the computation proceeds.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Arguments passed on to <code><a href="https://rdrr.io/r/stats/optim.html" class="external-link">stats::optim</a></code></p><dl><dt><code>par</code></dt>
-<dd><p>Initial values for the parameters to be optimized over.</p></dd>
-
-    <dt><code>fn</code></dt>
-<dd><p>A function to be minimized (or maximized), with first
-   argument the vector of parameters over which minimization is to take
-   place.  It should return a scalar result.</p></dd>
-
-    <dt><code>gr</code></dt>
-<dd><p>A function to return the gradient for the <code>"BFGS"</code>,
-   <code>"CG"</code> and <code>"L-BFGS-B"</code> methods.  If it is <code>NULL</code>, a
-   finite-difference approximation will be used.</p>
-<p>For the <code>"SANN"</code> method it specifies a function to generate a new
-   candidate point.  If it is <code>NULL</code> a default Gaussian Markov
-   kernel is used.</p></dd>
-
-    <dt><code>method</code></dt>
-<dd><p>The method to be used. See ‘Details’.  Can be abbreviated.</p></dd>
-
-    <dt><code>lower,upper</code></dt>
-<dd><p>Bounds on the variables for the <code>"L-BFGS-B"</code>
-   method, or bounds in which to <em>search</em> for method <code>"Brent"</code>.</p></dd>
-
-    <dt><code>control</code></dt>
+<dd><p>Arguments passed on to <code><a href="https://rdrr.io/r/stats/optim.html" class="external-link">stats::optim</a></code></p><dl><dt><code>control</code></dt>
 <dd><p>a <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></code> of control parameters.  See ‘Details’.</p></dd>
 
     <dt><code>hessian</code></dt>
@@ -162,7 +139,7 @@ the Tobit Model. Econometrica. 1978;46(5):1211-1215.
 <span class="r-in"><span><span class="fu">mean_tobit</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">5</span>, <span class="fl">6</span>, <span class="fl">8</span><span class="op">)</span>, lower <span class="op">=</span> <span class="fl">2</span>, distribution <span class="op">=</span> <span class="st">"norm"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 3.682552</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"sd")</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 3.100173</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 3.100172</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"message")</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Successful convergence.  message from stats::optim(): CONVERGENCE: REL_REDUCTION_OF_F &lt;= FACTR*EPSMCH"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"status")</span>

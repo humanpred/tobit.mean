@@ -53,35 +53,6 @@ mean_tobit(
   Arguments passed on to
   [`stats::optim`](https://rdrr.io/r/stats/optim.html)
 
-  `par`
-
-  :   Initial values for the parameters to be optimized over.
-
-  `fn`
-
-  :   A function to be minimized (or maximized), with first argument the
-      vector of parameters over which minimization is to take place. It
-      should return a scalar result.
-
-  `gr`
-
-  :   A function to return the gradient for the `"BFGS"`, `"CG"` and
-      `"L-BFGS-B"` methods. If it is `NULL`, a finite-difference
-      approximation will be used.
-
-      For the `"SANN"` method it specifies a function to generate a new
-      candidate point. If it is `NULL` a default Gaussian Markov kernel
-      is used.
-
-  `method`
-
-  :   The method to be used. See ‘Details’. Can be abbreviated.
-
-  `lower,upper`
-
-  :   Bounds on the variables for the `"L-BFGS-B"` method, or bounds in
-      which to *search* for method `"Brent"`.
-
   `control`
 
   :   a [`list`](https://rdrr.io/r/base/list.html) of control
@@ -137,7 +108,7 @@ Other Censored Descriptive Statistics:
 mean_tobit(c(2, 2, 3, 5, 6, 8), lower = 2, distribution = "norm")
 #> [1] 3.682552
 #> attr(,"sd")
-#> [1] 3.100173
+#> [1] 3.100172
 #> attr(,"message")
 #> [1] "Successful convergence.  message from stats::optim(): CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH"
 #> attr(,"status")

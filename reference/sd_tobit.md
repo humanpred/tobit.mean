@@ -64,7 +64,7 @@ Other Censored Descriptive Statistics:
 
 ``` r
 sd_tobit(c(2, 2, 3, 5, 6, 8), lower = 2, distribution = "norm")
-#> [1] 3.100173
+#> [1] 3.100172
 #> attr(,"mu")
 #> [1] 3.682552
 #> attr(,"message")
