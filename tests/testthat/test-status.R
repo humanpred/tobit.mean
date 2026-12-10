@@ -29,7 +29,10 @@ test_that("mean_tobit() reaches every status code, and each is the one its case 
       single_value=function() mean_tobit(c(1, 1, 1), lower=c(1, 0, 0)),
       converged=function() mean_tobit(1:10, lower=5, distribution="norm"),
       not_converged=function() mean_tobit(1:10, lower=5, distribution="norm", control=list(maxit=1)),
-      optim_error=function() mean_tobit(1:10, lower=5, distribution="norm", gr=function(...) stop("no gradient"))
+      optim_error=function() {
+        local_mocked_bindings(gradNegLogLik_tobit=function(...) stop("no gradient"))
+        mean_tobit(1:10, lower=5, distribution="norm")
+      }
     )
   # A new code fails here until a case reaches it.
   expect_setequal(names(cases), tobit_status_codes$status)
@@ -43,7 +46,9 @@ test_that("mean_tobit() reaches every status code, and each is the one its case 
 test_that("the status of a fit that did not converge or stopped says which, and the mean is NA", {
   not_converged <- mean_tobit(1:10, lower=5, distribution="norm", control=list(maxit=1))
   expect_true(is.na(as.numeric(not_converged)))
-  optim_error <- mean_tobit(1:10, lower=5, distribution="norm", gr=function(...) stop("no gradient"))
+  # An error raised inside stats::optim(), here from the gradient
+  local_mocked_bindings(gradNegLogLik_tobit=function(...) stop("no gradient"))
+  optim_error <- mean_tobit(1:10, lower=5, distribution="norm")
   expect_true(is.na(as.numeric(optim_error)))
   expect_match(attr(optim_error, "message", exact=TRUE), "no gradient", fixed=TRUE)
 })

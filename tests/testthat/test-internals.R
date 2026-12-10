@@ -117,6 +117,56 @@ test_that("negLogLik_tobit for the normal distribution", {
   )
 })
 
+test_that("gradNegLogLik_tobit is the gradient of negLogLik_tobit", {
+  # Values below, between, and above the limits, including one far into the
+  # lower tail, at a point away from the optimum
+  args <-
+    list(
+      x=c(-3, 0.5, 1, 2, 4),
+      lower_limit=c(-2, 0, 0, 0, 0), upper_limit=rep(3, 5),
+      mask_lower=c(TRUE, FALSE, FALSE, FALSE, FALSE),
+      mask_between=c(FALSE, TRUE, TRUE, TRUE, FALSE),
+      mask_upper=c(FALSE, FALSE, FALSE, FALSE, TRUE)
+    )
+  central_difference <- function(param, distribution, h=1e-6) {
+    vapply(
+      1:2,
+      function(i) {
+        step <- c(0, 0)
+        step[i] <- h
+        (do.call(negLogLik_tobit, c(list(param + step), args, distribution=distribution)) -
+           do.call(negLogLik_tobit, c(list(param - step), args, distribution=distribution)))/(2*h)
+      },
+      numeric(1)
+    )
+  }
+  for (distribution in c("norm", "t")) {
+    for (param in list(c(0, 0), c(0.7, -0.4), c(-1.2, 2.5))) {
+      expect_equal(
+        do.call(gradNegLogLik_tobit, c(list(param), args, distribution=distribution)),
+        central_difference(param, distribution),
+        tolerance=1e-7
+      )
+    }
+  }
+})
+
+test_that("gradNegLogLik_tobit is finite far into the censored tails", {
+  # pnorm() and pt() underflow to 0 here without log.p
+  for (distribution in c("norm", "t")) {
+    expect_true(all(is.finite(
+      gradNegLogLik_tobit(
+        param=c(0, 0), x=c(-50, 1, 2, 50),
+        lower_limit=rep(-40, 4), upper_limit=rep(40, 4),
+        mask_lower=c(TRUE, FALSE, FALSE, FALSE),
+        mask_between=c(FALSE, TRUE, TRUE, FALSE),
+        mask_upper=c(FALSE, FALSE, FALSE, TRUE),
+        distribution=distribution
+      )
+    )))
+  }
+})
+
 test_that("tobit_standardization", {
   # Censored values are replaced by their limits: c(5, 5, 6, 10)
   expect_equal(

@@ -65,6 +65,61 @@ negLogLik_tobit <- function(param, x,
   return(-sum(loglik_i))
 }
 
+#' Gradient of negLogLik_tobit()
+#'
+#' Supplied to \code{stats::optim()} as \code{gr}.  A finite-difference
+#' gradient is not accurate enough near the optimum for the L-BFGS-B line
+#' search, which then stops with \code{ABNORMAL_TERMINATION_IN_LNSRCH}
+#' depending on the last bits of floating-point rounding.
+#'
+#' @details With \code{z = gamma*v - delta} for a value or limit \code{v} and
+#'   \code{param = c(log(gamma), delta)}, \code{dz/dparam = c(gamma*v, -1)}.
+#'   Each term's derivative with respect to \code{z} is the score of the
+#'   density (\code{-z} for the normal, \code{-(df + 1)*z/(df + z^2)} for the
+#'   t) for a value, \code{f(z)/F(z)} for a lower limit, and
+#'   \code{-f(z)/(1 - F(z))} for an upper limit; a value's term also has
+#'   \code{log(gamma)}, adding 1 to its derivative in \code{log(gamma)}.  The
+#'   ratios are computed on the log scale so that they stay finite in the
+#'   tails.
+#'
+#' @inheritParams negLogLik_tobit
+#' @return The gradient of the negative log-likelihood with respect to
+#'   \code{param}, a numeric vector of length 2
+#' @keywords internal
+#' @noRd
+gradNegLogLik_tobit <- function(param, x,
+                                lower_limit, upper_limit,
+                                mask_lower, mask_between, mask_upper,
+                                distribution=c("t", "norm")) {
+  distribution <- match.arg(distribution)
+  gamma <- exp(param[1])
+  delta <- param[2]
+  df <- length(x)
+
+  v_between <- x[mask_between]
+  v_lower <- lower_limit[mask_lower]
+  v_upper <- upper_limit[mask_upper]
+  z_between <- gamma*v_between - delta
+  z_lower <- gamma*v_lower - delta
+  z_upper <- gamma*v_upper - delta
+  if (distribution == "norm") {
+    dz_between <- -z_between
+    dz_lower <- exp(stats::dnorm(z_lower, log=TRUE) - stats::pnorm(z_lower, log.p=TRUE))
+    dz_upper <- -exp(stats::dnorm(z_upper, log=TRUE) - stats::pnorm(z_upper, lower.tail=FALSE, log.p=TRUE))
+  } else {
+    dz_between <- -(df + 1)*z_between/(df + z_between^2)
+    dz_lower <- exp(stats::dt(z_lower, df=df, log=TRUE) - stats::pt(z_lower, df=df, log.p=TRUE))
+    dz_upper <-
+      -exp(stats::dt(z_upper, df=df, log=TRUE) - stats::pt(z_upper, df=df, lower.tail=FALSE, log.p=TRUE))
+  }
+  d_log_gamma <-
+    length(v_between) +
+    sum(dz_between*gamma*v_between) + sum(dz_lower*gamma*v_lower) + sum(dz_upper*gamma*v_upper)
+  d_delta <- -(sum(dz_between) + sum(dz_lower) + sum(dz_upper))
+  # Negative, matching negLogLik_tobit()
+  -c(d_log_gamma, d_delta)
+}
+
 #' Check inputs x, lower, upper, and na.rm for the mean_tobit set of functions
 #'
 #' @inheritParams mean_tobit
