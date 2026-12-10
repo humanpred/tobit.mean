@@ -14,7 +14,8 @@ negLogLik_tobit(
   mask_lower,
   mask_between,
   mask_upper,
-  distribution = c("t", "norm")
+  distribution = c("t", "norm"),
+  mask_interval = rep(FALSE, length(x))
 )
 ```
 
@@ -41,6 +42,11 @@ negLogLik_tobit(
 
   The distribution to use. For `"t"`, the degrees of freedom are
   `length(x)`.
+
+- mask_interval:
+
+  A Boolean mask indicating if the value lies in the interval from its
+  lower to its upper limit, both finite
 
 ## Value
 

@@ -6,7 +6,7 @@ of `log(x)`.
 ## Usage
 
 ``` r
-geomean_tobit(x, lower = 0, upper = Inf, na.rm = TRUE, ...)
+geomean_tobit(x, lower = 0, upper = Inf, na.rm = TRUE, interval = FALSE, ...)
 ```
 
 ## Arguments
@@ -23,6 +23,14 @@ geomean_tobit(x, lower = 0, upper = Inf, na.rm = TRUE, ...)
 
   A logical value indicating whether `NA` values should be stripped from
   `x` before the computation proceeds.
+
+- interval:
+
+  Is the value known only to lie between `lower` and `upper`
+  (interval-censored)? One logical value, or one per value of `x`. The
+  value of `x` is ignored where `interval` is `TRUE`, and may be `NA`;
+  `include_equal` does not apply. An interval with an infinite end is
+  censored at its finite end.
 
 - ...:
 

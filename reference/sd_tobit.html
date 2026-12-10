@@ -78,6 +78,13 @@ fewer values.</p></dd>
 <dd><p>A logical value indicating whether <code>NA</code> values should be
 stripped from <code>x</code> before the computation proceeds.</p></dd>
 
+    <dt><code>interval</code></dt>
+<dd><p>Is the value known only to lie between <code>lower</code> and
+<code>upper</code> (interval-censored)?  One logical value, or one per value of
+<code>x</code>.  The value of <code>x</code> is ignored where <code>interval</code> is
+<code>TRUE</code>, and may be <code>NA</code>; <code>include_equal</code> does not apply.
+An interval with an infinite end is censored at its finite end.</p></dd>
+
 
 </dl></dd>
 

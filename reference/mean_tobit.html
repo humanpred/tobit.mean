@@ -48,6 +48,7 @@
 <span>  include_equal_upper <span class="op">=</span> <span class="va">include_equal</span>,</span>
 <span>  distribution <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"t"</span>, <span class="st">"norm"</span><span class="op">)</span>,</span>
 <span>  na.rm <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  interval <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -86,6 +87,14 @@ fewer values.</p></dd>
 stripped from <code>x</code> before the computation proceeds.</p></dd>
 
 
+<dt id="arg-interval">interval<a class="anchor" aria-label="anchor" href="#arg-interval"></a></dt>
+<dd><p>Is the value known only to lie between <code>lower</code> and
+<code>upper</code> (interval-censored)?  One logical value, or one per value of
+<code>x</code>.  The value of <code>x</code> is ignored where <code>interval</code> is
+<code>TRUE</code>, and may be <code>NA</code>; <code>include_equal</code> does not apply.
+An interval with an infinite end is censored at its finite end.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Arguments passed on to <code><a href="https://rdrr.io/r/stats/optim.html" class="external-link">stats::optim</a></code></p><dl><dt><code>control</code></dt>
 <dd><p>a <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></code> of control parameters.  See ‘Details’.</p></dd>
@@ -109,11 +118,16 @@ of <code>tobit_status_codes$status</code>.</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>When no values are censored, the ordinary <code><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean()</a></code> and
 <code><a href="https://rdrr.io/r/stats/sd.html" class="external-link">sd()</a></code> are returned.  When there are no uncensored values, the mean
-cannot be estimated and <code>NA</code> is returned.  When all values are equal
-(and some, but not all, are censored), the mean is that value and the
-standard deviation is <code>NA</code>.</p>
+cannot be estimated and <code>NA</code> is returned, unless some are intervals
+and no value lies within every interval and censored range.  When the
+uncensored values are all equal, and every censored range and interval
+includes that value, the likelihood has no maximum: the mean is that value
+and the standard deviation is <code>NA</code>.</p>
 <p>Values of <code>x</code> must be finite unless they are censored at a finite
 limit (for example, <code>-Inf</code> with <code>lower = 0</code>).</p>
+<p>With the normal distribution, the log-likelihood of an interval, like that
+of a censored value, is concave in the parameters of Olsen (1978), so the
+estimate is unique.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -140,6 +154,20 @@ the Tobit Model. Econometrica. 1978;46(5):1211-1215.
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 3.682552</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"sd")</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 3.100172</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"message")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Successful convergence.  message from stats::optim(): CONVERGENCE: REL_REDUCTION_OF_F &lt;= FACTR*EPSMCH"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"status")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "converged"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"class")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "mean_tobit"</span>
+<span class="r-in"><span><span class="co"># Titers known only to lie between two dilutions</span></span></span>
+<span class="r-in"><span><span class="fu">mean_tobit</span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">NA</span>, <span class="fl">5</span><span class="op">)</span>, lower <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">4</span>, <span class="fl">8</span>, <span class="fl">16</span><span class="op">)</span>, upper <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">8</span>, <span class="fl">8</span>, <span class="fl">16</span>, <span class="fl">32</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  interval <span class="op">=</span> <span class="cn">TRUE</span>, distribution <span class="op">=</span> <span class="st">"norm"</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 9.148311</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"sd")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 5.820846</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"message")</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Successful convergence.  message from stats::optim(): CONVERGENCE: REL_REDUCTION_OF_F &lt;= FACTR*EPSMCH"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"status")</span>

@@ -103,6 +103,21 @@ failed), and `meaning`
   error: A lower limit is not below its upper limit. ("each lower must
   be less than upper")
 
+- `tobit_mean_error_interval_not_logical`:
+
+  error: The interval argument is not logical, or has a missing value.
+  ("'interval' must be TRUE or FALSE, with no missing values")
+
+- `tobit_mean_error_interval_length`:
+
+  error: The interval argument is neither one value nor one per value.
+  ("'interval' must be a scalar or the same length as x")
+
+- `tobit_mean_error_interval_unbounded`:
+
+  error: An interval runs from -Inf to Inf, which says nothing about its
+  value. ("an interval must have at least one finite limit")
+
 - `tobit_mean_error_x_not_finite`:
 
   error: A value that is not censored, or a limit a censored value
@@ -180,15 +195,18 @@ tobit_condition_classes
 #> 13             tobit_mean_error_upper_missing   error
 #> 14              tobit_mean_error_upper_length   error
 #> 15        tobit_mean_error_limits_not_ordered   error
-#> 16              tobit_mean_error_x_not_finite   error
-#> 17       tobit_mean_error_geomean_nonpositive   error
-#> 18 tobit_mean_error_geomean_upper_nonpositive   error
-#> 19                  tobit_mean_error_internal   error
-#> 20              tobit_mean_warning_sd_ignored warning
-#> 21         tobit_mean_warning_message_ignored warning
-#> 22          tobit_mean_warning_status_ignored warning
-#> 23              tobit_mean_warning_x_negative warning
-#> 24          tobit_mean_warning_lower_negative warning
+#> 16      tobit_mean_error_interval_not_logical   error
+#> 17           tobit_mean_error_interval_length   error
+#> 18        tobit_mean_error_interval_unbounded   error
+#> 19              tobit_mean_error_x_not_finite   error
+#> 20       tobit_mean_error_geomean_nonpositive   error
+#> 21 tobit_mean_error_geomean_upper_nonpositive   error
+#> 22                  tobit_mean_error_internal   error
+#> 23              tobit_mean_warning_sd_ignored warning
+#> 24         tobit_mean_warning_message_ignored warning
+#> 25          tobit_mean_warning_status_ignored warning
+#> 26              tobit_mean_warning_x_negative warning
+#> 27          tobit_mean_warning_lower_negative warning
 #>                                                                          message
 #> 1                                                          'mu' must be a scalar
 #> 2                                                          'sd' must be a scalar
@@ -205,15 +223,18 @@ tobit_condition_classes
 #> 13                                             upper may not have missing values
 #> 14                                upper must be a scalar or the same length as x
 #> 15                                            each lower must be less than upper
-#> 16                    'x' must be finite unless it is censored at a finite limit
-#> 17                          'x' and 'lower' cannot both be <= 0 at the same time
-#> 18                                     some 'upper' values were at or below zero
-#> 19                                                                          <NA>
-#> 20           'sd' is ignored for object conversion (sd is taken from the object)
-#> 21 'message' is ignored for object conversion (message is taken from the object)
-#> 22   'status' is ignored for object conversion (status is taken from the object)
-#> 23                              some 'x' values were below zero, setting to zero
-#> 24                          some 'lower' values were below zero, setting to zero
+#> 16                      'interval' must be TRUE or FALSE, with no missing values
+#> 17                           'interval' must be a scalar or the same length as x
+#> 18                               an interval must have at least one finite limit
+#> 19                    'x' must be finite unless it is censored at a finite limit
+#> 20                          'x' and 'lower' cannot both be <= 0 at the same time
+#> 21                                     some 'upper' values were at or below zero
+#> 22                                                                          <NA>
+#> 23           'sd' is ignored for object conversion (sd is taken from the object)
+#> 24 'message' is ignored for object conversion (message is taken from the object)
+#> 25   'status' is ignored for object conversion (status is taken from the object)
+#> 26                              some 'x' values were below zero, setting to zero
+#> 27                          some 'lower' values were below zero, setting to zero
 #>                                                                                        meaning
 #> 1                    The mean given to a constructor such as as_mean_tobit() is not one value.
 #> 2      The standard deviation given to a constructor such as as_mean_tobit() is not one value.
@@ -230,15 +251,18 @@ tobit_condition_classes
 #> 13                                                        The upper limit has a missing value.
 #> 14                                     The upper limit is neither one value nor one per value.
 #> 15                                                 A lower limit is not below its upper limit.
-#> 16             A value that is not censored, or a limit a censored value takes, is not finite.
-#> 17                      geomean_tobit() has a value and its lower limit both at or below zero.
-#> 18                                        geomean_tobit() has an upper limit at or below zero.
-#> 19  A check inside the package failed; its message names the check. Please report it as a bug.
-#> 20          A standard deviation was given to the conversion of a result, which keeps its own.
-#> 21                     A message was given to the conversion of a result, which keeps its own.
-#> 22                      A status was given to the conversion of a result, which keeps its own.
-#> 23                                              geomean_tobit() set values below zero to zero.
-#> 24                                        geomean_tobit() set lower limits below zero to zero.
+#> 16                               The interval argument is not logical, or has a missing value.
+#> 17                               The interval argument is neither one value nor one per value.
+#> 18                      An interval runs from -Inf to Inf, which says nothing about its value.
+#> 19             A value that is not censored, or a limit a censored value takes, is not finite.
+#> 20                      geomean_tobit() has a value and its lower limit both at or below zero.
+#> 21                                        geomean_tobit() has an upper limit at or below zero.
+#> 22  A check inside the package failed; its message names the check. Please report it as a bug.
+#> 23          A standard deviation was given to the conversion of a result, which keeps its own.
+#> 24                     A message was given to the conversion of a result, which keeps its own.
+#> 25                      A status was given to the conversion of a result, which keeps its own.
+#> 26                                              geomean_tobit() set values below zero to zero.
+#> 27                                        geomean_tobit() set lower limits below zero to zero.
 tryCatch(
   mean_tobit(1:3, lower = 2, upper = 2),
   tobit_mean_error_limits_not_ordered = function(e) conditionMessage(e)

@@ -14,6 +14,7 @@ mean_tobit(
   include_equal_upper = include_equal,
   distribution = c("t", "norm"),
   na.rm = TRUE,
+  interval = FALSE,
   ...
 )
 ```
@@ -48,6 +49,14 @@ mean_tobit(
   A logical value indicating whether `NA` values should be stripped from
   `x` before the computation proceeds.
 
+- interval:
+
+  Is the value known only to lie between `lower` and `upper`
+  (interval-censored)? One logical value, or one per value of `x`. The
+  value of `x` is ignored where `interval` is `TRUE`, and may be `NA`;
+  `include_equal` does not apply. An interval with an infinite end is
+  censored at its finite end.
+
 - ...:
 
   Arguments passed on to
@@ -75,12 +84,18 @@ how the result was reached in the "status" attribute, one of
 When no values are censored, the ordinary
 [`mean()`](https://rdrr.io/r/base/mean.html) and
 [`sd()`](https://rdrr.io/r/stats/sd.html) are returned. When there are
-no uncensored values, the mean cannot be estimated and `NA` is returned.
-When all values are equal (and some, but not all, are censored), the
-mean is that value and the standard deviation is `NA`.
+no uncensored values, the mean cannot be estimated and `NA` is returned,
+unless some are intervals and no value lies within every interval and
+censored range. When the uncensored values are all equal, and every
+censored range and interval includes that value, the likelihood has no
+maximum: the mean is that value and the standard deviation is `NA`.
 
 Values of `x` must be finite unless they are censored at a finite limit
 (for example, `-Inf` with `lower = 0`).
+
+With the normal distribution, the log-likelihood of an interval, like
+that of a censored value, is concave in the parameters of Olsen (1978),
+so the estimate is unique.
 
 ## References
 
@@ -109,6 +124,20 @@ mean_tobit(c(2, 2, 3, 5, 6, 8), lower = 2, distribution = "norm")
 #> [1] 3.682552
 #> attr(,"sd")
 #> [1] 3.100172
+#> attr(,"message")
+#> [1] "Successful convergence.  message from stats::optim(): CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH"
+#> attr(,"status")
+#> [1] "converged"
+#> attr(,"class")
+#> [1] "mean_tobit"
+# Titers known only to lie between two dilutions
+mean_tobit(
+  rep(NA, 5), lower = c(2, 4, 4, 8, 16), upper = c(4, 8, 8, 16, 32),
+  interval = TRUE, distribution = "norm"
+)
+#> [1] 9.148311
+#> attr(,"sd")
+#> [1] 5.820846
 #> attr(,"message")
 #> [1] "Successful convergence.  message from stats::optim(): CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH"
 #> attr(,"status")

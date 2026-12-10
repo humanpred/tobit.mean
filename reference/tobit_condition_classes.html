@@ -134,6 +134,15 @@ check that failed), and <code>meaning</code></p>
 <dt><code>tobit_mean_error_limits_not_ordered</code></dt>
 <dd><p>error: A lower limit is not below its upper limit. ("each lower must be less than upper")</p></dd>
 
+<dt><code>tobit_mean_error_interval_not_logical</code></dt>
+<dd><p>error: The interval argument is not logical, or has a missing value. ("'interval' must be TRUE or FALSE, with no missing values")</p></dd>
+
+<dt><code>tobit_mean_error_interval_length</code></dt>
+<dd><p>error: The interval argument is neither one value nor one per value. ("'interval' must be a scalar or the same length as x")</p></dd>
+
+<dt><code>tobit_mean_error_interval_unbounded</code></dt>
+<dd><p>error: An interval runs from -Inf to Inf, which says nothing about its value. ("an interval must have at least one finite limit")</p></dd>
+
 <dt><code>tobit_mean_error_x_not_finite</code></dt>
 <dd><p>error: A value that is not censored, or a limit a censored value takes, is not finite. ("'x' must be finite unless it is censored at a finite limit")</p></dd>
 
@@ -191,15 +200,18 @@ check that failed), and <code>meaning</code></p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 13             tobit_mean_error_upper_missing   error</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 14              tobit_mean_error_upper_length   error</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 15        tobit_mean_error_limits_not_ordered   error</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 16              tobit_mean_error_x_not_finite   error</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 17       tobit_mean_error_geomean_nonpositive   error</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 18 tobit_mean_error_geomean_upper_nonpositive   error</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 19                  tobit_mean_error_internal   error</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 20              tobit_mean_warning_sd_ignored warning</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 21         tobit_mean_warning_message_ignored warning</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 22          tobit_mean_warning_status_ignored warning</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 23              tobit_mean_warning_x_negative warning</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 24          tobit_mean_warning_lower_negative warning</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16      tobit_mean_error_interval_not_logical   error</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17           tobit_mean_error_interval_length   error</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18        tobit_mean_error_interval_unbounded   error</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19              tobit_mean_error_x_not_finite   error</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20       tobit_mean_error_geomean_nonpositive   error</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 21 tobit_mean_error_geomean_upper_nonpositive   error</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 22                  tobit_mean_error_internal   error</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 23              tobit_mean_warning_sd_ignored warning</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 24         tobit_mean_warning_message_ignored warning</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 25          tobit_mean_warning_status_ignored warning</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26              tobit_mean_warning_x_negative warning</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 27          tobit_mean_warning_lower_negative warning</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                                                                          message</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1                                                          'mu' must be a scalar</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2                                                          'sd' must be a scalar</span>
@@ -216,15 +228,18 @@ check that failed), and <code>meaning</code></p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 13                                             upper may not have missing values</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 14                                upper must be a scalar or the same length as x</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 15                                            each lower must be less than upper</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 16                    'x' must be finite unless it is censored at a finite limit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 17                          'x' and 'lower' cannot both be &lt;= 0 at the same time</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 18                                     some 'upper' values were at or below zero</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 19                                                                          &lt;NA&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 20           'sd' is ignored for object conversion (sd is taken from the object)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 21 'message' is ignored for object conversion (message is taken from the object)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 22   'status' is ignored for object conversion (status is taken from the object)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 23                              some 'x' values were below zero, setting to zero</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 24                          some 'lower' values were below zero, setting to zero</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16                      'interval' must be TRUE or FALSE, with no missing values</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17                           'interval' must be a scalar or the same length as x</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18                               an interval must have at least one finite limit</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19                    'x' must be finite unless it is censored at a finite limit</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20                          'x' and 'lower' cannot both be &lt;= 0 at the same time</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 21                                     some 'upper' values were at or below zero</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 22                                                                          &lt;NA&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 23           'sd' is ignored for object conversion (sd is taken from the object)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 24 'message' is ignored for object conversion (message is taken from the object)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 25   'status' is ignored for object conversion (status is taken from the object)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26                              some 'x' values were below zero, setting to zero</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 27                          some 'lower' values were below zero, setting to zero</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                                                                                        meaning</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1                    The mean given to a constructor such as as_mean_tobit() is not one value.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2      The standard deviation given to a constructor such as as_mean_tobit() is not one value.</span>
@@ -241,15 +256,18 @@ check that failed), and <code>meaning</code></p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 13                                                        The upper limit has a missing value.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 14                                     The upper limit is neither one value nor one per value.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 15                                                 A lower limit is not below its upper limit.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 16             A value that is not censored, or a limit a censored value takes, is not finite.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 17                      geomean_tobit() has a value and its lower limit both at or below zero.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 18                                        geomean_tobit() has an upper limit at or below zero.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 19  A check inside the package failed; its message names the check. Please report it as a bug.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 20          A standard deviation was given to the conversion of a result, which keeps its own.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 21                     A message was given to the conversion of a result, which keeps its own.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 22                      A status was given to the conversion of a result, which keeps its own.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 23                                              geomean_tobit() set values below zero to zero.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 24                                        geomean_tobit() set lower limits below zero to zero.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16                               The interval argument is not logical, or has a missing value.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17                               The interval argument is neither one value nor one per value.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18                      An interval runs from -Inf to Inf, which says nothing about its value.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19             A value that is not censored, or a limit a censored value takes, is not finite.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20                      geomean_tobit() has a value and its lower limit both at or below zero.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 21                                        geomean_tobit() has an upper limit at or below zero.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 22  A check inside the package failed; its message names the check. Please report it as a bug.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 23          A standard deviation was given to the conversion of a result, which keeps its own.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 24                     A message was given to the conversion of a result, which keeps its own.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 25                      A status was given to the conversion of a result, which keeps its own.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26                                              geomean_tobit() set values below zero to zero.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 27                                        geomean_tobit() set lower limits below zero to zero.</span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="mean_tobit.html">mean_tobit</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, lower <span class="op">=</span> <span class="fl">2</span>, upper <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  tobit_mean_error_limits_not_ordered <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span></span></span>

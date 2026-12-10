@@ -6,6 +6,27 @@
   [`geomean_tobit()`](https://humanpred.github.io/tobit.mean/reference/geomean_tobit.md),
   and
   [`sd_tobit()`](https://humanpred.github.io/tobit.mean/reference/sd_tobit.md)
+  take an `interval` argument (`FALSE` by default; one value or one per
+  value): where it is `TRUE`, the value is known only to lie between
+  `lower` and `upper`, and `x` is ignored there, even when it is `NA`.
+  When no value is quantified and one value lies within every interval
+  and censored range, the likelihood has no maximum and the result is
+  `NA` with the new status `"intervals_overlap"`. New error classes:
+  `tobit_mean_error_interval_not_logical`,
+  `tobit_mean_error_interval_length`, and
+  `tobit_mean_error_interval_unbounded`.
+- When the quantified values are all equal and every censored value’s
+  range includes that value,
+  [`mean_tobit()`](https://humanpred.github.io/tobit.mean/reference/mean_tobit.md)
+  gives that value with the status `"single_value"`. It compared the
+  censored values as recorded, so
+  `mean_tobit(c(5, 5, 3), lower = c(-Inf, -Inf, 6))`, where the value
+  censored below 6 is recorded as 3, ran the optimizer toward a standard
+  deviation of zero and returned `"not_converged"`.
+- [`mean_tobit()`](https://humanpred.github.io/tobit.mean/reference/mean_tobit.md),
+  [`geomean_tobit()`](https://humanpred.github.io/tobit.mean/reference/geomean_tobit.md),
+  and
+  [`sd_tobit()`](https://humanpred.github.io/tobit.mean/reference/sd_tobit.md)
   results have a `"status"` attribute saying how the result was reached,
   one of the codes in the new exported `tobit_status_codes` (for example
   `"converged"`, `"not_converged"`, `"all_below_lower"`). The
